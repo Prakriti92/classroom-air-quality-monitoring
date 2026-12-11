@@ -1,0 +1,1217 @@
+[
+    {
+        "id": "f6f2187d.f17ca8",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "758e0969bcf223c7",
+        "type": "tab",
+        "label": "Sensor Data Storage",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "a08064a18b17795b",
+        "type": "tab",
+        "label": "Automatic Lighting Control",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "8526a1664ff18664",
+        "type": "tab",
+        "label": "Environmental Alerts",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "06d5d1f2d363e676",
+        "type": "mqtt-broker",
+        "name": "Classroom Mosquitto ",
+        "broker": "mosquitto",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "62dda32b16fa539b",
+        "type": "influxdb",
+        "hostname": "127.0.0.1",
+        "port": 8086,
+        "protocol": "http",
+        "database": "database",
+        "name": "classroom-influxdb",
+        "usetls": false,
+        "tls": "",
+        "influxdbVersion": "2.0",
+        "url": "http://classroom-influxdb:8086",
+        "timeout": 10,
+        "rejectUnauthorized": false
+    },
+    {
+        "id": "3cc11d24.ff01a2",
+        "type": "comment",
+        "z": "f6f2187d.f17ca8",
+        "name": "WARNING: please check you have started this container with a volume that is mounted to /data\\n otherwise any flow changes are lost when you redeploy or upgrade the container\\n (e.g. upgrade to a more recent node-red docker image).\\n  If you are using named volumes you can ignore this warning.\\n Double click or see info side panel to learn how to start Node-RED in Docker to save your work",
+        "info": "\nTo start docker with a bind mount volume (-v option), for example:\n\n```\ndocker run -it -p 1880:1880 -v /home/user/node_red_data:/data --name mynodered nodered/node-red\n```\n\nwhere `/home/user/node_red_data` is a directory on your host machine where you want to store your flows.\n\nIf you do not do this then you can experiment and redploy flows, but if you restart or upgrade the container the flows will be disconnected and lost. \n\nThey will still exist in a hidden data volume, which can be recovered using standard docker techniques, but that is much more complex than just starting with a named volume as described above.",
+        "x": 350,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "7066558475591d45",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "Classroom Mosquitto",
+        "topic": "classroom/#",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 200,
+        "wires": [
+            [
+                "8dbf50016d80e3de"
+            ]
+        ]
+    },
+    {
+        "id": "8dbf50016d80e3de",
+        "type": "json",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 330,
+        "y": 200,
+        "wires": [
+            [
+                "71b37c9c5a118a8e"
+            ]
+        ]
+    },
+    {
+        "id": "665864ea64f27abf",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 1",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 780,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "803102813047d9ca",
+        "type": "influxdb out",
+        "z": "f6f2187d.f17ca8",
+        "d": true,
+        "influxdb": "62dda32b16fa539b",
+        "name": "Save Classroom Readings",
+        "measurement": "classroom_sensors",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "classroom",
+        "bucket": "air_quality",
+        "x": 820,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "71b37c9c5a118a8e",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "Prepare Sensor Data",
+        "func": "msg.topic = \"classroom/room101/sensor/readings\";\n\nmsg.payload = {\n    device_id: \"room101-device\",\n    room_id: \"room101\",\n    \n    co2: Math.floor(700 + Math.random() * 600),\n    temperature: Number((22 + Math.random() * 5).toFixed(1)),\n    // humidity : 20\n    humidity: Number((45 + Math.random() * 20).toFixed(1))\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 220,
+        "wires": [
+            [
+                "803102813047d9ca",
+                "665864ea64f27abf",
+                "4c835a0265499423"
+            ]
+        ]
+    },
+    {
+        "id": "d11c3437aac0e76b",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 300,
+        "y": 280,
+        "wires": [
+            [
+                "71b37c9c5a118a8e"
+            ]
+        ]
+    },
+    {
+        "id": "4c835a0265499423",
+        "type": "mqtt out",
+        "z": "f6f2187d.f17ca8",
+        "name": "Classroom Sensor Publisher",
+        "topic": "classroom/room101/sensor/readings",
+        "qos": "0",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "06d5d1f2d363e676",
+        "x": 780,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "61209d1435708713",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "classroom/temperature",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 120,
+        "y": 340,
+        "wires": [
+            [
+                "8ea35553dcb2600a"
+            ]
+        ]
+    },
+    {
+        "id": "8ea35553dcb2600a",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 2",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.temperature",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 320,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "daae7739bdec6ac6",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "classroom/humidity",
+        "qos": "1",
+        "datatype": "auto-detect",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 400,
+        "wires": [
+            [
+                "58394a4838719c08"
+            ]
+        ]
+    },
+    {
+        "id": "58394a4838719c08",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 3",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.humidity",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 320,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "648e47bc36aad938",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "classroom/co2",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 90,
+        "y": 460,
+        "wires": [
+            [
+                "52035d40b639d68e"
+            ]
+        ]
+    },
+    {
+        "id": "52035d40b639d68e",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 4",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.co2",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 320,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "fdaa89e8bf6427b5",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "classroom/motion/#",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 520,
+        "wires": [
+            [
+                "81b8de392e03739f"
+            ]
+        ]
+    },
+    {
+        "id": "81b8de392e03739f",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 5",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.motion",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 320,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "f6e5b8228e98f74a",
+        "type": "mqtt in",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "classroom/light/#",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 100,
+        "y": 580,
+        "wires": [
+            [
+                "71f47b1d56356b6b"
+            ]
+        ]
+    },
+    {
+        "id": "71f47b1d56356b6b",
+        "type": "debug",
+        "z": "f6f2187d.f17ca8",
+        "name": "debug 6",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.light_level",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 320,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "5b03a0cd72eb03be",
+        "type": "mqtt in",
+        "z": "758e0969bcf223c7",
+        "name": "",
+        "topic": "classroom/temperature",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 100,
+        "wires": [
+            [
+                "fe84fd57e92bfbf9"
+            ]
+        ]
+    },
+    {
+        "id": "fe84fd57e92bfbf9",
+        "type": "function",
+        "z": "758e0969bcf223c7",
+        "name": "Prepare Temperature Data",
+        "func": "const p = msg.payload;\n \nmsg.measurement = \"classroom_sensors\";\n\nmsg.payload = [\n    {\n        temperature:Number(p.temperature)\n    },\n    {\n        device_id : p.device_id || \"environment01\",\n        room_id : p.room_id || \"room101\"\n    }\n];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 180,
+        "wires": [
+            [
+                "1c6620a3eb58f040",
+                "726f52503b7030bb"
+            ]
+        ]
+    },
+    {
+        "id": "1c6620a3eb58f040",
+        "type": "influxdb out",
+        "z": "758e0969bcf223c7",
+        "influxdb": "62dda32b16fa539b",
+        "name": "InfluxDB out",
+        "measurement": "classroom_sensors",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "classroom",
+        "bucket": "air_quality",
+        "x": 350,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "726f52503b7030bb",
+        "type": "debug",
+        "z": "758e0969bcf223c7",
+        "name": "debug 7",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 400,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "99b13acad95ff7af",
+        "type": "mqtt in",
+        "z": "758e0969bcf223c7",
+        "name": "",
+        "topic": "classroom/humidity",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 400,
+        "wires": [
+            [
+                "f112930f8a4d0635"
+            ]
+        ]
+    },
+    {
+        "id": "f112930f8a4d0635",
+        "type": "function",
+        "z": "758e0969bcf223c7",
+        "name": "Prepare Humidity Data",
+        "func": "const p = msg.payload;\n\nmsg.measurement = \"classroom_sensors\";\n\nmsg.payload = [\n    {\n        humidity: Number(p.humidity)\n    },\n    {\n        device_id: p.device_id || \"environment01\",\n        room_id: p.room_id || \"room101\"\n    }\n];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 420,
+        "wires": [
+            [
+                "b4b60ac7c79afc7c",
+                "35091b9aecd45558"
+            ]
+        ]
+    },
+    {
+        "id": "b4b60ac7c79afc7c",
+        "type": "influxdb out",
+        "z": "758e0969bcf223c7",
+        "influxdb": "62dda32b16fa539b",
+        "name": "",
+        "measurement": "classroom_sensors",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "classroom",
+        "bucket": "air_quality",
+        "x": 650,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "35091b9aecd45558",
+        "type": "debug",
+        "z": "758e0969bcf223c7",
+        "name": "debug 8",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 520,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "6ef9b459380518e2",
+        "type": "mqtt in",
+        "z": "758e0969bcf223c7",
+        "name": "",
+        "topic": "classroom/co2",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 500,
+        "wires": [
+            [
+                "6a33680832738c40"
+            ]
+        ]
+    },
+    {
+        "id": "6a33680832738c40",
+        "type": "function",
+        "z": "758e0969bcf223c7",
+        "name": "Prepare CO2 Data",
+        "func": "const p = msg.payload;\n\nmsg.measurement = \"classroom_sensors\";\n\nmsg.payload = [\n    {\n        co2: Number(p.co2)\n    },\n    {\n        device_id: p.device_id || \"environment01\",\n        room_id: p.room_id || \"room101\"\n    }\n];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 290,
+        "y": 500,
+        "wires": [
+            [
+                "f00d91941933c4a2",
+                "25ae39661cb3b29d"
+            ]
+        ]
+    },
+    {
+        "id": "f00d91941933c4a2",
+        "type": "debug",
+        "z": "758e0969bcf223c7",
+        "name": "debug 9",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 440,
+        "y": 540,
+        "wires": []
+    },
+    {
+        "id": "25ae39661cb3b29d",
+        "type": "influxdb out",
+        "z": "758e0969bcf223c7",
+        "influxdb": "62dda32b16fa539b",
+        "name": "",
+        "measurement": "",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "classroom",
+        "bucket": "air_quality",
+        "x": 470,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "be0b2554c1e0df96",
+        "type": "mqtt in",
+        "z": "758e0969bcf223c7",
+        "name": "Receive Motion Sensors",
+        "topic": "classroom/motion/#",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 190,
+        "y": 660,
+        "wires": [
+            [
+                "dda5403441a66fdc"
+            ]
+        ]
+    },
+    {
+        "id": "8df79ca430120b15",
+        "type": "debug",
+        "z": "758e0969bcf223c7",
+        "name": "debug 10",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 360,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "dda5403441a66fdc",
+        "type": "function",
+        "z": "758e0969bcf223c7",
+        "name": "Format Motion Data",
+        "func": "const p = msg.payload;\n\nmsg.measurement = \"classroom_motion\";\n\nmsg.payload = [\n    {\n        motion: p.motion ? 1 : 0,\n        occupied: p.occupied ? 1 : 0\n    },\n    {\n        device_id: p.device_id || \"unknown\",\n        room_id: p.room_id || \"room101\"\n    }\n];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 760,
+        "wires": [
+            [
+                "8df79ca430120b15",
+                "95aa8172320ae9b7"
+            ]
+        ]
+    },
+    {
+        "id": "95aa8172320ae9b7",
+        "type": "influxdb out",
+        "z": "758e0969bcf223c7",
+        "influxdb": "62dda32b16fa539b",
+        "name": "classroom-influxdb",
+        "measurement": "classroom_motion",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "classroom",
+        "bucket": "air_quality",
+        "x": 270,
+        "y": 820,
+        "wires": []
+    },
+    {
+        "id": "8d675c921ef792ba",
+        "type": "mqtt in",
+        "z": "758e0969bcf223c7",
+        "name": "Receive Light Sensors",
+        "topic": "classroom/light/#",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 920,
+        "wires": [
+            [
+                "bbd0bc799d9339bf"
+            ]
+        ]
+    },
+    {
+        "id": "bbd0bc799d9339bf",
+        "type": "function",
+        "z": "758e0969bcf223c7",
+        "name": "Format Light Sensors",
+        "func": "const p = msg.payload;\n\nmsg.measurement = \"classroom_light\";\n\nmsg.payload = [\n    {\n        light_level: Number(p.light_level)\n    },\n    {\n        device_id: p.device_id || \"unknown\",\n        room_id: p.room_id || \"room101\"\n    }\n];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 240,
+        "y": 980,
+        "wires": [
+            [
+                "2bbdd750d313bf6a",
+                "b99f6da4463631ba"
+            ]
+        ]
+    },
+    {
+        "id": "2bbdd750d313bf6a",
+        "type": "debug",
+        "z": "758e0969bcf223c7",
+        "name": "debug 11",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 380,
+        "y": 920,
+        "wires": []
+    },
+    {
+        "id": "b99f6da4463631ba",
+        "type": "influxdb out",
+        "z": "758e0969bcf223c7",
+        "influxdb": "62dda32b16fa539b",
+        "name": "",
+        "measurement": "classroom_light",
+        "precision": "",
+        "retentionPolicy": "",
+        "database": "database",
+        "precisionV18FluxV20": "ms",
+        "retentionPolicyV18Flux": "",
+        "org": "classroom",
+        "bucket": "air_quality",
+        "x": 420,
+        "y": 1040,
+        "wires": []
+    },
+    {
+        "id": "09fdf7be89df347b",
+        "type": "mqtt in",
+        "z": "a08064a18b17795b",
+        "name": "Receive Occupancy Data",
+        "topic": "classroom/motion/#",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 120,
+        "wires": [
+            [
+                "367298d31da4f5f6",
+                "b52b2f2331a3cea8"
+            ]
+        ]
+    },
+    {
+        "id": "b7b3042c94263cfe",
+        "type": "mqtt in",
+        "z": "a08064a18b17795b",
+        "name": "Receive Light Data",
+        "topic": "classroom/light/#",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 180,
+        "wires": [
+            [
+                "367298d31da4f5f6",
+                "6659da6856419f7c"
+            ]
+        ]
+    },
+    {
+        "id": "367298d31da4f5f6",
+        "type": "function",
+        "z": "a08064a18b17795b",
+        "name": "Automatic Lighting Decision",
+        "func": "const p = msg.payload;\n// node.warn(\"Function received: \" + msg.topic);\n\nlet occupancy = flow.get(\"occupancy\") || {};\nlet lightReadings = flow.get(\"lightReadings\") || {};\n\n// Process motion messages\nif (msg.topic && msg.topic.startsWith(\"classroom/motion/\")) {\n    const id = p.device_id || msg.topic.split(\"/\").pop();\n\n    occupancy[id] = Boolean(p.occupied);\n\n    if (p.motion === true) {\n        flow.set(\"lastMotionTime\", Date.now());\n    }\n\n    flow.set(\"occupancy\", occupancy);\n}\n\n// Process light messages\nelse if (msg.topic && msg.topic.startsWith(\"classroom/light/\")) {\n    const id = p.device_id || msg.topic.split(\"/\").pop();\n\n    lightReadings[id] = Number(p.light_level);\n    flow.set(\"lightReadings\", lightReadings);\n}\n\n// Ignore unrelated messages\nelse if (msg.topic !== \"lighting/timer\") {\n    return null;\n}\n\nconst levels = Object.values(lightReadings).filter(Number.isFinite);\n\nif (levels.length === 0 || Object.keys(occupancy).length === 0) {\n    return null;\n}\n\nconst occupied = Object.values(occupancy).some(v => v === true);\n\nconst averageLight =\n    levels.reduce((sum, value) => sum + value, 0) / levels.length;\n\nlet lastMotion = flow.get(\"lastMotionTime\");\n\nif (!lastMotion) {\n    lastMotion = Date.now();\n    flow.set(\"lastMotionTime\", lastMotion);\n}\nconst inactive =\n    Date.now() - lastMotion >= 15 * 60 * 1000;\n\nconst state =\n occupied && !inactive && averageLight < 300 ? \"ON\" : \"OFF\";\n//occupied && averageLight < 300 ? \"ON\" : \"OFF\";\nif (state === flow.get(\"ledState\")) {\n    return null;\n}\n\nflow.set(\"ledState\", state);\n\nmsg.topic = \"classroom/esp32/led/cmd\";\n\nmsg.payload = {\n    state: state,\n    average_light: averageLight,\n    occupied: occupied,\n    inactive: inactive\n};\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 80,
+        "wires": [
+            [
+                "b52b2f2331a3cea8",
+                "8b683967113df345"
+            ]
+        ]
+    },
+    {
+        "id": "b52b2f2331a3cea8",
+        "type": "debug",
+        "z": "a08064a18b17795b",
+        "name": "debug 12",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 660,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "8b683967113df345",
+        "type": "mqtt out",
+        "z": "a08064a18b17795b",
+        "name": "Send LED Command",
+        "topic": "classroom/esp32/led/cmd",
+        "qos": "0",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "06d5d1f2d363e676",
+        "x": 660,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "b74f797e849d9eaf",
+        "type": "inject",
+        "z": "a08064a18b17795b",
+        "name": "Check 15-Minute Inactivity",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "60",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "lighting/timer",
+        "payload": "",
+        "payloadType": "date",
+        "x": 280,
+        "y": 220,
+        "wires": [
+            [
+                "367298d31da4f5f6",
+                "b52b2f2331a3cea8"
+            ]
+        ]
+    },
+    {
+        "id": "6659da6856419f7c",
+        "type": "debug",
+        "z": "a08064a18b17795b",
+        "name": "Check Light Input",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 350,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "3740847dbcc6399e",
+        "type": "mqtt in",
+        "z": "8526a1664ff18664",
+        "name": "Classroom Co2 ",
+        "topic": "classroom/co2",
+        "qos": "0",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 80,
+        "y": 60,
+        "wires": [
+            [
+                "bc4835437d54ec41"
+            ]
+        ]
+    },
+    {
+        "id": "2d2193c643fe989b",
+        "type": "debug",
+        "z": "8526a1664ff18664",
+        "name": "debug 13",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 480,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "bc4835437d54ec41",
+        "type": "function",
+        "z": "8526a1664ff18664",
+        "name": "Check CO2 Threshold",
+        "func": "const co2 = Number(msg.payload.co2);\n\nif (!Number.isFinite(co2)) {\n    return null;\n}\n\nif (co2 > 1000) {\n    msg.payload = {\n        alert: \"HIGH CO2 LEVEL\",\n        co2: co2,\n        message: \"Warning: Classroom CO2 level exceeds 1000 ppm!\"\n    };\n\n    return msg;\n}\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 280,
+        "y": 80,
+        "wires": [
+            [
+                "2d2193c643fe989b"
+            ]
+        ]
+    },
+    {
+        "id": "9194c30839b69ab0",
+        "type": "inject",
+        "z": "8526a1664ff18664",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 100,
+        "y": 120,
+        "wires": [
+            [
+                "bc4835437d54ec41"
+            ]
+        ]
+    },
+    {
+        "id": "5f88537205b067c5",
+        "type": "mqtt in",
+        "z": "8526a1664ff18664",
+        "name": "Classroom Temperature ",
+        "topic": "classroom/temperature",
+        "qos": "2",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 220,
+        "wires": [
+            [
+                "6499753ecd89826f"
+            ]
+        ]
+    },
+    {
+        "id": "6499753ecd89826f",
+        "type": "function",
+        "z": "8526a1664ff18664",
+        "name": "Check Temperature Threshold",
+        "func": "const temperature = Number(msg.payload.temperature);\n\nif (!Number.isFinite(temperature)) {\n    return null;\n}\n\nif (temperature > 28) {\n    msg.payload = {\n        alert: \"HIGH TEMPERATURE\",\n        temperature: temperature,\n        message: \"Warning: Classroom temperature exceeds 28°C!\"\n    };\n\n    return msg;\n}\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 220,
+        "wires": [
+            [
+                "384fa2a083505d2a"
+            ]
+        ]
+    },
+    {
+        "id": "384fa2a083505d2a",
+        "type": "debug",
+        "z": "8526a1664ff18664",
+        "name": "debug 14",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 640,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "cdeba4a5c1bdadc7",
+        "type": "inject",
+        "z": "8526a1664ff18664",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"temperature\": 32 }",
+        "payloadType": "jsonata",
+        "x": 170,
+        "y": 280,
+        "wires": [
+            [
+                "6499753ecd89826f"
+            ]
+        ]
+    },
+    {
+        "id": "078ad94272ce351b",
+        "type": "mqtt in",
+        "z": "8526a1664ff18664",
+        "name": "",
+        "topic": "classroom/humidity",
+        "qos": "2",
+        "datatype": "json",
+        "broker": "06d5d1f2d363e676",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 110,
+        "y": 340,
+        "wires": [
+            [
+                "67d368572e45cd30"
+            ]
+        ]
+    },
+    {
+        "id": "67d368572e45cd30",
+        "type": "function",
+        "z": "8526a1664ff18664",
+        "name": "Check Humidity Threshold",
+        "func": "const humidity = Number(msg.payload.humidity);\n\nif (!Number.isFinite(humidity)) {\n    return null;\n}\n\nif (humidity < 30 || humidity > 70) {\n    msg.payload = {\n        alert: \"ABNORMAL HUMIDITY\",\n        humidity: humidity,\n        message: \"Warning: Classroom humidity is outside the 30–70% range!\"\n    };\n\n    return msg;\n}\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 380,
+        "wires": [
+            [
+                "c2ec91abf9c15b2c"
+            ]
+        ]
+    },
+    {
+        "id": "c2ec91abf9c15b2c",
+        "type": "debug",
+        "z": "8526a1664ff18664",
+        "name": "debug 15",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 560,
+        "y": 380,
+        "wires": []
+    },
+    {
+        "id": "0163c38bb70b56a9",
+        "type": "inject",
+        "z": "8526a1664ff18664",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "{\"humidity\":80 }",
+        "payloadType": "jsonata",
+        "x": 90,
+        "y": 420,
+        "wires": [
+            [
+                "67d368572e45cd30"
+            ]
+        ]
+    },
+    {
+        "id": "3488e5a6c1a02511",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-contrib-influxdb": "0.7.0"
+        }
+    }
+]
