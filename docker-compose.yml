@@ -1,53 +1,52 @@
+# Smart Classroom stack. Secrets come from .env (see .env.example).
 services:
   mosquitto:
     image: eclipse-mosquitto:2
     container_name: classroom-mosquitto
     restart: unless-stopped
-    ports:
-      - "1883:1883"
+    ports: ["1883:1883"]
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
       - mosquitto_data:/mosquitto/data
       - mosquitto_logs:/mosquitto/log
 
   node-red:
-    image: nodered/node-red:4.1
+    build: ./node-red
     container_name: classroom-node-red
     restart: unless-stopped
-    ports:
-      - "1880:1880"
+    ports: ["1880:1880"]
+    environment:
+      TZ: Europe/Paris
+      NTFY_TOPIC: ${NTFY_TOPIC:-}
+      INACTIVITY_MIN: ${INACTIVITY_MIN:-15}
     volumes:
       - nodered_data:/data
-    depends_on:
-      - mosquitto
+    depends_on: [mosquitto, influxdb]
 
   influxdb:
     image: influxdb:2.7
     container_name: classroom-influxdb
     restart: unless-stopped
-    ports:
-      - "8086:8086"
+    ports: ["8086:8086"]
     environment:
       DOCKER_INFLUXDB_INIT_MODE: setup
-      DOCKER_INFLUXDB_INIT_USERNAME: classroom_admin
-      DOCKER_INFLUXDB_INIT_PASSWORD: ClassroomDev2026!
+      DOCKER_INFLUXDB_INIT_USERNAME: ${INFLUX_USER}
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD}
       DOCKER_INFLUXDB_INIT_ORG: classroom
       DOCKER_INFLUXDB_INIT_BUCKET: air_quality
-      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: classroom-dev-token-change-me
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN}
     volumes:
       - influxdb_data:/var/lib/influxdb2
       - influxdb_config:/etc/influxdb2
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:latest   # pin to the version you run: docker exec classroom-grafana grafana --version
     container_name: classroom-grafana
     restart: unless-stopped
-    ports:
-      - "3000:3000"
+    ports: ["3000:3000"]
     volumes:
       - grafana_data:/var/lib/grafana
-    depends_on:
-      - influxdb
+    depends_on: [influxdb]
 
 volumes:
   mosquitto_data:

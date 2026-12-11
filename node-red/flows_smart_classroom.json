@@ -1,0 +1,560 @@
+[
+  {
+    "id": "06d5d1f2d363e676",
+    "type": "mqtt-broker",
+    "name": "Classroom Mosquitto",
+    "broker": "mosquitto",
+    "port": 1883,
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": 4,
+    "keepalive": 60,
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthRetain": "false",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closeRetain": "false",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willRetain": "false",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": ""
+  },
+  {
+    "id": "62dda32b16fa539b",
+    "type": "influxdb",
+    "hostname": "127.0.0.1",
+    "port": 8086,
+    "protocol": "http",
+    "database": "database",
+    "name": "classroom-influxdb",
+    "usetls": false,
+    "tls": "",
+    "influxdbVersion": "2.0",
+    "url": "http://influxdb:8086",
+    "timeout": 10,
+    "rejectUnauthorized": false
+  },
+  {
+    "id": "tab_ingest",
+    "type": "tab",
+    "label": "1 Ingestion to InfluxDB",
+    "disabled": false,
+    "info": "MQTT classroom/# -> validate -> InfluxDB. Out-of-range or malformed readings are dropped and counted (flow context 'rejected')."
+  },
+  {
+    "id": "in_all",
+    "type": "mqtt in",
+    "z": "tab_ingest",
+    "name": "All classroom sensors",
+    "topic": "classroom/#",
+    "qos": "1",
+    "datatype": "auto-detect",
+    "broker": "06d5d1f2d363e676",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 150,
+    "y": 140,
+    "wires": [
+      [
+        "fn_ingest"
+      ]
+    ]
+  },
+  {
+    "id": "fn_ingest",
+    "type": "function",
+    "z": "tab_ingest",
+    "name": "Validate & route",
+    "func": "// Validates every sensor message and routes it to InfluxDB. Outputs: 1 sensors, 2 motion, 3 light\nconst p = msg.payload;\nconst bad = (why) => { flow.set(\"rejected\", (flow.get(\"rejected\") || 0) + 1); node.status({fill:\"red\", shape:\"ring\", text: why + \" \" + msg.topic}); return null; };\nif (typeof p !== \"object\" || p === null) return null;          // ignores plain-text topics (status, led/state...)\nconst parts = msg.topic.split(\"/\");                            // classroom/<kind>[/<id>]\nconst kind = parts[1];\nconst device = p.device_id || parts[2] || \"unknown\";\nconst room = p.room_id || \"room101\";\nconst tags = { device_id: device, room_id: room };\nconst RANGE = { temperature: [-10, 60], humidity: [0, 100], light_level: [0, 100000] };\nconst num = (v, key) => { const n = Number(v); return (v === null || v === undefined || !Number.isFinite(n) || n < RANGE[key][0] || n > RANGE[key][1]) ? null : n; };\n\nif (kind === \"temperature\" || kind === \"humidity\") {\n    const v = num(p[kind], kind); if (v === null) return bad(\"invalid \" + kind);\n    msg.measurement = \"classroom_sensors\"; msg.payload = [{ [kind]: v }, tags]; return [msg, null, null];\n}\nif (kind === \"motion\") {\n    if (typeof p.motion !== \"boolean\" && p.motion !== 0 && p.motion !== 1) return bad(\"invalid motion\");\n    msg.measurement = \"classroom_motion\"; msg.payload = [{ motion: p.motion ? 1 : 0 }, tags]; return [null, msg, null];\n}\nif (kind === \"light\") {\n    const v = num(p.light_level, \"light_level\"); if (v === null) return bad(\"invalid light\");\n    msg.measurement = \"classroom_light\"; msg.payload = [{ light_level: v }, tags]; return [null, null, msg];\n}\nreturn null;",
+    "outputs": 3,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 380,
+    "y": 140,
+    "wires": [
+      [
+        "inf_sensors",
+        "dbg_ing"
+      ],
+      [
+        "inf_motion"
+      ],
+      [
+        "inf_light"
+      ]
+    ]
+  },
+  {
+    "id": "inf_sensors",
+    "type": "influxdb out",
+    "z": "tab_ingest",
+    "influxdb": "62dda32b16fa539b",
+    "name": "InfluxDB sensors (temp/humidity)",
+    "measurement": "classroom_sensors",
+    "precision": "",
+    "retentionPolicy": "",
+    "database": "database",
+    "precisionV18FluxV20": "ms",
+    "retentionPolicyV18Flux": "",
+    "org": "classroom",
+    "bucket": "air_quality",
+    "x": 650,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "inf_motion",
+    "type": "influxdb out",
+    "z": "tab_ingest",
+    "influxdb": "62dda32b16fa539b",
+    "name": "InfluxDB motion",
+    "measurement": "classroom_motion",
+    "precision": "",
+    "retentionPolicy": "",
+    "database": "database",
+    "precisionV18FluxV20": "ms",
+    "retentionPolicyV18Flux": "",
+    "org": "classroom",
+    "bucket": "air_quality",
+    "x": 650,
+    "y": 150,
+    "wires": []
+  },
+  {
+    "id": "inf_light",
+    "type": "influxdb out",
+    "z": "tab_ingest",
+    "influxdb": "62dda32b16fa539b",
+    "name": "InfluxDB light",
+    "measurement": "classroom_light",
+    "precision": "",
+    "retentionPolicy": "",
+    "database": "database",
+    "precisionV18FluxV20": "ms",
+    "retentionPolicyV18Flux": "",
+    "org": "classroom",
+    "bucket": "air_quality",
+    "x": 650,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "dbg_ing",
+    "type": "debug",
+    "z": "tab_ingest",
+    "name": "ingest debug",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatusbar": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 650,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "tab_auto",
+    "type": "tab",
+    "label": "2 Automation & alerts",
+    "disabled": false,
+    "info": "Decision engine: the 4 rules of the proposal + device-offline detection + manual override. Config constants are at the top of the function."
+  },
+  {
+    "id": "in_motion",
+    "type": "mqtt in",
+    "z": "tab_auto",
+    "name": "motion",
+    "topic": "classroom/motion/+",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "06d5d1f2d363e676",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 110,
+    "y": 80,
+    "wires": [
+      [
+        "fn_engine"
+      ]
+    ]
+  },
+  {
+    "id": "in_light",
+    "type": "mqtt in",
+    "z": "tab_auto",
+    "name": "light",
+    "topic": "classroom/light/+",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "06d5d1f2d363e676",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 110,
+    "y": 130,
+    "wires": [
+      [
+        "fn_engine"
+      ]
+    ]
+  },
+  {
+    "id": "in_temp",
+    "type": "mqtt in",
+    "z": "tab_auto",
+    "name": "temperature",
+    "topic": "classroom/temperature",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "06d5d1f2d363e676",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 120,
+    "y": 180,
+    "wires": [
+      [
+        "fn_engine"
+      ]
+    ]
+  },
+  {
+    "id": "in_hum",
+    "type": "mqtt in",
+    "z": "tab_auto",
+    "name": "humidity",
+    "topic": "classroom/humidity",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "06d5d1f2d363e676",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 120,
+    "y": 230,
+    "wires": [
+      [
+        "fn_engine"
+      ]
+    ]
+  },
+  {
+    "id": "tick",
+    "type": "inject",
+    "z": "tab_auto",
+    "name": "re-evaluate every 30 s",
+    "props": [
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "30",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "5",
+    "topic": "tick",
+    "x": 140,
+    "y": 290,
+    "wires": [
+      [
+        "fn_engine"
+      ]
+    ]
+  },
+  {
+    "id": "fn_engine",
+    "type": "function",
+    "z": "tab_auto",
+    "name": "Decision engine",
+    "func": "// ===== CONFIG (edit here) =====\nconst INACTIVITY_MIN = Number(env.get(\"INACTIVITY_MIN\")) || 15;   // rule 2   (set 2-3 for a live demo)\nconst LIGHT_ON_BELOW = 300, LIGHT_OFF_ABOVE = 350;                // rule 1 with hysteresis (avoids LED flapping)\nconst TEMP_MAX = 28;                                              // rule 3\nconst HUM_MIN = 30, HUM_MAX = 70;                                 // rule 4\nconst COOLDOWN_MIN = 30;                                          // minimum time between two identical notifications\nconst OFFLINE_AFTER_MIN = 3;                                      // device considered offline after 6 missed messages\nconst STALE_MIN = 3;                                              // sensor values older than this are ignored\nconst CMD_TOPIC = \"classroom/esp32/led/cmd\";\n// ==============================\nconst now = Date.now();\nconst S = flow.get(\"S\") || { light: {}, seen: {}, ledState: null, lastAlert: {}, offline: {}, override: \"AUTO\", lastMotion: null, temp: null, hum: null };\nconst p = (msg.payload && typeof msg.payload === \"object\") ? msg.payload : {};\nconst out = { cmd: null, notes: [], events: [] };\n\n// ---- 1. update state from the incoming message\nif (msg.topic && msg.topic.startsWith(\"classroom/\")) {\n    const parts = msg.topic.split(\"/\"); const kind = parts[1]; const id = p.device_id || parts[2];\n    if (id) S.seen[id] = now;\n    if (kind === \"motion\" && p.motion === true) S.lastMotion = now;\n    else if (kind === \"light\") { const v = Number(p.light_level); if (Number.isFinite(v)) S.light[id] = { v: v, t: now }; }\n    else if (kind === \"temperature\") { const v = Number(p.temperature); if (Number.isFinite(v)) { S.temp = v; S.tempT = now; } }\n    else if (kind === \"humidity\") { const v = Number(p.humidity); if (Number.isFinite(v)) { S.hum = v; S.humT = now; } }\n}\n// ---- 2. derived values\nconst occupied = S.lastMotion !== null && (now - S.lastMotion) < INACTIVITY_MIN * 60000;\nconst fresh = Object.values(S.light).filter(o => now - o.t < STALE_MIN * 60000).map(o => o.v);\nconst avgLight = fresh.length ? fresh.reduce((a, b) => a + b, 0) / fresh.length : null;\n\nfunction notify(key, title, text, tags) {\n    if (S.lastAlert[key] && now - S.lastAlert[key] < COOLDOWN_MIN * 60000) return;\n    S.lastAlert[key] = now;\n    out.notes.push({ title, text, tags });\n    out.events.push({ type: \"alert\", event: key, text });\n}\n// ---- 3. LED rules (1 and 2)\nlet want = S.ledState;\nif (S.override === \"ON\" || S.override === \"OFF\") want = S.override;\nelse if (!occupied) want = \"OFF\";                                              // rule 2\nelse if (avgLight !== null) {                                                  // rule 1\n    if (avgLight < LIGHT_ON_BELOW) want = \"ON\";\n    else if (avgLight > LIGHT_OFF_ABOVE) want = \"OFF\";\n}\nif (want !== null && want !== S.ledState) {\n    S.ledState = want;\n    const reason = S.override !== \"AUTO\" ? \"manual override\" : !occupied ? \"no motion for \" + INACTIVITY_MIN + \" min\" : \"occupied, avg light \" + Math.round(avgLight);\n    out.cmd = { topic: CMD_TOPIC, payload: { state: want, reason: reason, ts: new Date().toISOString() }, retain: true, qos: 1 };\n    out.events.push({ type: \"led\", event: \"LED \" + want, text: reason });\n}\n// ---- 4. alerts (rules 3 and 4)\nif (S.temp !== null && now - S.tempT < STALE_MIN * 60000 && S.temp > TEMP_MAX && occupied)\n    notify(\"temp_high\", \"Classroom too warm\", \"Temperature \" + S.temp.toFixed(1) + \" C while the room is occupied\", \"thermometer\");\nif (S.hum !== null && now - S.humT < STALE_MIN * 60000) {\n    if (S.hum < HUM_MIN) notify(\"hum_low\", \"Air too dry\", \"Humidity \" + S.hum.toFixed(0) + \" % (below \" + HUM_MIN + \")\", \"droplet\");\n    if (S.hum > HUM_MAX) notify(\"hum_high\", \"Air too humid\", \"Humidity \" + S.hum.toFixed(0) + \" % (above \" + HUM_MAX + \")\", \"droplet\");\n}\n// ---- 5. device offline / back online\nfor (const [id, t] of Object.entries(S.seen)) {\n    const off = now - t > OFFLINE_AFTER_MIN * 60000;\n    if (off && !S.offline[id]) { S.offline[id] = true; notify(\"offline_\" + id, \"Device offline\", id + \" sent nothing for \" + OFFLINE_AFTER_MIN + \" min\", \"warning\"); }\n    if (!off && S.offline[id]) { S.offline[id] = false; out.events.push({ type: \"device\", event: id + \" back online\", text: id }); }\n}\n// ---- 6. publish a snapshot for the REST API / web page and finish\nS.snapshot = { occupied, avg_light: avgLight === null ? null : Math.round(avgLight), temperature: S.temp, humidity: S.hum, led: S.ledState,\n    override: S.override, minutes_since_motion: S.lastMotion ? Math.round((now - S.lastMotion) / 6000) / 10 : null,\n    offline_devices: Object.keys(S.offline).filter(k => S.offline[k]), devices_seen: Object.keys(S.seen).length, updated: new Date().toISOString() };\nflow.set(\"S\", S);\n\nconst ntfy = env.get(\"NTFY_TOPIC\");\nconst m1 = out.cmd ? out.cmd : null;\nconst m2 = (ntfy && out.notes.length) ? out.notes.map(n => ({ url: \"https://ntfy.sh/\" + (ntfy || \"unset\"), method: \"POST\", headers: { Title: n.title, Tags: n.tags, Priority: \"default\" }, payload: n.text})) : null;\nconst m3 = out.events.length ? out.events.map(e => ({ measurement: \"classroom_events\", payload: [{ text: e.text, count: 1 }, { type: e.type, event: e.event }] })) : null;\nconst dbg = out.notes.length ? out.notes.map(n => ({ payload: n.title + \": \" + n.text })) : null;\nreturn [m1, m2, m3, dbg];",
+    "outputs": 4,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 380,
+    "y": 160,
+    "wires": [
+      [
+        "mq_led"
+      ],
+      [
+        "http_ntfy"
+      ],
+      [
+        "inf_events"
+      ],
+      [
+        "dbg_alert"
+      ]
+    ]
+  },
+  {
+    "id": "mq_led",
+    "type": "mqtt out",
+    "z": "tab_auto",
+    "name": "LED command",
+    "topic": "",
+    "qos": "1",
+    "retain": "true",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "06d5d1f2d363e676",
+    "x": 630,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "http_ntfy",
+    "type": "http request",
+    "z": "tab_auto",
+    "name": "ntfy.sh push",
+    "method": "use",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 860,
+    "y": 160,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "inf_events",
+    "type": "influxdb out",
+    "z": "tab_auto",
+    "influxdb": "62dda32b16fa539b",
+    "name": "InfluxDB events",
+    "measurement": "classroom_events",
+    "precision": "",
+    "retentionPolicy": "",
+    "database": "database",
+    "precisionV18FluxV20": "ms",
+    "retentionPolicyV18Flux": "",
+    "org": "classroom",
+    "bucket": "air_quality",
+    "x": 860,
+    "y": 220,
+    "wires": []
+  },
+  {
+    "id": "dbg_alert",
+    "type": "debug",
+    "z": "tab_auto",
+    "name": "alerts",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatusbar": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 630,
+    "y": 280,
+    "wires": []
+  },
+  {
+    "id": "tab_rest",
+    "type": "tab",
+    "label": "3 REST API & web page",
+    "disabled": false,
+    "info": "GET /api/status, POST /api/led {mode: ON|OFF|AUTO}, and a small page at /classroom"
+  },
+  {
+    "id": "h_status",
+    "type": "http in",
+    "z": "tab_rest",
+    "name": "",
+    "url": "/api/status",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 130,
+    "y": 80,
+    "wires": [
+      [
+        "fn_status"
+      ]
+    ]
+  },
+  {
+    "id": "fn_status",
+    "type": "function",
+    "z": "tab_rest",
+    "name": "Status JSON",
+    "func": "const S = flow.get(\"S\") || {};\nmsg.payload = S.snapshot || { error: \"no data yet\" };\nmsg.headers = { \"Access-Control-Allow-Origin\": \"*\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 330,
+    "y": 80,
+    "wires": [
+      [
+        "h_resp1"
+      ]
+    ]
+  },
+  {
+    "id": "h_resp1",
+    "type": "http response",
+    "z": "tab_rest",
+    "name": "",
+    "statusCode": "",
+    "headers": {},
+    "x": 520,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "h_led",
+    "type": "http in",
+    "z": "tab_rest",
+    "name": "",
+    "url": "/api/led",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 130,
+    "y": 160,
+    "wires": [
+      [
+        "fn_led"
+      ]
+    ]
+  },
+  {
+    "id": "fn_led",
+    "type": "function",
+    "z": "tab_rest",
+    "name": "Set override",
+    "func": "const mode = String((msg.payload || {}).mode || \"\").toUpperCase();\nif (![\"ON\", \"OFF\", \"AUTO\"].includes(mode)) { msg.statusCode = 400; msg.payload = { error: \"mode must be ON, OFF or AUTO\" }; return [null, msg]; }\nconst S = flow.get(\"S\") || { light: {}, seen: {}, ledState: null, lastAlert: {}, offline: {}, lastMotion: null, temp: null, hum: null };\nS.override = mode;\nlet cmd = null;\nif (mode !== \"AUTO\") {                       // act immediately; AUTO is applied by the engine within 30 s\n    S.ledState = mode;\n    cmd = { topic: \"classroom/esp32/led/cmd\", payload: { state: mode, reason: \"manual override (web)\", ts: new Date().toISOString() }, retain: true, qos: 1 };\n}\nflow.set(\"S\", S);\nmsg.statusCode = 200; msg.payload = { ok: true, mode: mode };\nreturn [cmd, msg];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 330,
+    "y": 160,
+    "wires": [
+      [
+        "mq_led2"
+      ],
+      [
+        "h_resp2"
+      ]
+    ]
+  },
+  {
+    "id": "mq_led2",
+    "type": "mqtt out",
+    "z": "tab_rest",
+    "name": "LED command",
+    "topic": "",
+    "qos": "1",
+    "retain": "true",
+    "respTopic": "",
+    "contentType": "",
+    "userProps": "",
+    "correl": "",
+    "expiry": "",
+    "broker": "06d5d1f2d363e676",
+    "x": 540,
+    "y": 140,
+    "wires": []
+  },
+  {
+    "id": "h_resp2",
+    "type": "http response",
+    "z": "tab_rest",
+    "name": "",
+    "statusCode": "",
+    "headers": {},
+    "x": 540,
+    "y": 190,
+    "wires": []
+  },
+  {
+    "id": "h_page",
+    "type": "http in",
+    "z": "tab_rest",
+    "name": "",
+    "url": "/classroom",
+    "method": "get",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 130,
+    "y": 260,
+    "wires": [
+      [
+        "tpl_page"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_page",
+    "type": "template",
+    "z": "tab_rest",
+    "name": "web page",
+    "field": "payload",
+    "fieldType": "msg",
+    "format": "html",
+    "syntax": "plain",
+    "template": "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n<title>Smart Classroom</title><style>\nbody{font-family:system-ui,sans-serif;max-width:560px;margin:2rem auto;padding:0 1rem;background:#f6f7f9;color:#1c2330}\n.card{background:#fff;border-radius:12px;padding:1rem 1.2rem;margin:.8rem 0;box-shadow:0 1px 3px #0002}\n.big{font-size:2rem;font-weight:600}.row{display:flex;gap:1rem}.row>div{flex:1}.muted{color:#6b7480;font-size:.85rem}\nbutton{padding:.6rem 1rem;border:0;border-radius:8px;background:#2a5bd7;color:#fff;font-size:1rem;cursor:pointer;margin-right:.4rem}\nbutton.alt{background:#6b7480}.on{color:#1a8f3c}.off{color:#6b7480}.bad{color:#c62828}\n</style></head><body><h1>Smart Classroom - room101</h1>\n<div class=\"card row\"><div><div class=\"muted\">Temperature</div><div class=\"big\" id=\"t\">-</div></div>\n<div><div class=\"muted\">Humidity</div><div class=\"big\" id=\"h\">-</div></div>\n<div><div class=\"muted\">Light</div><div class=\"big\" id=\"l\">-</div></div></div>\n<div class=\"card\"><div class=\"muted\">Occupancy</div><div class=\"big\" id=\"o\">-</div><div class=\"muted\" id=\"m\"></div></div>\n<div class=\"card\"><div class=\"muted\">LED (lighting indicator)</div><div class=\"big\" id=\"led\">-</div><div class=\"muted\" id=\"ov\"></div>\n<p><button onclick=\"setLed('ON')\">Force ON</button><button onclick=\"setLed('OFF')\">Force OFF</button><button class=\"alt\" onclick=\"setLed('AUTO')\">Auto</button></p></div>\n<div class=\"card muted\" id=\"d\"></div>\n<script>\nasync function load(){try{const s=await (await fetch('api/status')).json();\nt.textContent=s.temperature==null?'-':s.temperature.toFixed(1)+' \\u00b0C';\nh.textContent=s.humidity==null?'-':s.humidity.toFixed(0)+' %';\nl.textContent=s.avg_light==null?'-':s.avg_light;\no.textContent=s.occupied?'Occupied':'Empty';o.className='big '+(s.occupied?'on':'off');\nm.textContent=s.minutes_since_motion==null?'no motion seen yet':'last motion '+s.minutes_since_motion+' min ago';\nled.textContent=s.led||'-';led.className='big '+(s.led==='ON'?'on':'off');\nov.textContent='mode: '+s.override;\nd.innerHTML=(s.offline_devices&&s.offline_devices.length?'<span class=\"bad\">Offline: '+s.offline_devices.join(', ')+'</span><br>':'')+s.devices_seen+' devices seen - updated '+s.updated}catch(e){d.textContent='API unreachable'}}\nasync function setLed(mode){await fetch('api/led',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})});load()}\nconst t=document.getElementById('t'),h=document.getElementById('h'),l=document.getElementById('l'),o=document.getElementById('o'),m=document.getElementById('m'),led=document.getElementById('led'),ov=document.getElementById('ov'),d=document.getElementById('d');\nload();setInterval(load,5000);\n</script></body></html>",
+    "output": "str",
+    "x": 330,
+    "y": 260,
+    "wires": [
+      [
+        "h_resp3"
+      ]
+    ]
+  },
+  {
+    "id": "h_resp3",
+    "type": "http response",
+    "z": "tab_rest",
+    "name": "",
+    "statusCode": "",
+    "headers": {},
+    "x": 520,
+    "y": 260,
+    "wires": []
+  }
+]
