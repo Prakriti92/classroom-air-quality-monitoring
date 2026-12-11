@@ -10,7 +10,7 @@ Examples
   python simulator/classroom_simulator.py live
   python simulator/classroom_simulator.py live --no-env          # real ESP32 provides temp/humidity
   python simulator/classroom_simulator.py demo --no-env
-  python simulator/classroom_simulator.py dataset --days 7 --out dataset/classroom_dataset.csv
+  python simulator/classroom_simulator.py dataset --days 3 --seed 42 --out dataset/classroom_dataset.csv
 """
 import argparse, csv, json, math, os, random, time
 from datetime import datetime, timedelta, timezone
@@ -40,6 +40,8 @@ class Classroom:
         self.last_motion_t = None   # for the lighting-action label
         self.anomaly = {}           # active anomalies: kind -> end datetime
         self.outage = {}            # device -> end datetime
+        self.drift_t = 0.0          # slow temperature sensor drift (C)
+        self.drift_h = 0.0          # slow humidity sensor drift (%RH)
 
     # ---- per-day randomness -------------------------------------------------
     def _new_day(self, t):
@@ -57,6 +59,7 @@ class Classroom:
             self.anomaly_plan["hum_drop"] = t.replace(hour=r.randint(9, 16), minute=0, second=0)
         if r.random() < 0.3:
             self.anomaly_plan["light_stuck"] = t.replace(hour=r.randint(9, 16), minute=0, second=0)
+        self.anomaly_plan = {k: v for k, v in self.anomaly_plan.items() if v >= t}
 
     def _people_at(self, t):
         h = t.hour + t.minute / 60
@@ -91,6 +94,8 @@ class Classroom:
         self.temp += (t_target - self.temp) * k + r.gauss(0, 0.03)
         self.hum += (h_target - self.hum) * k + r.gauss(0, 0.15)
 
+        self.drift_t += 0.03 * STEP_S / 86400
+        self.drift_h += 0.05 * STEP_S / 86400
         # anomalies
         for kind, start in list(self.anomaly_plan.items()):
             if t >= start:
@@ -127,8 +132,8 @@ class Classroom:
             "humidity_alert": int(hum_out < 30 or hum_out > 70),
             "anomaly": int(bool(self.anomaly)),
         }
-        readings = {"temperature": round(temp_out + r.gauss(0, 0.1), 1),
-                    "humidity": round(min(100, max(0, hum_out + r.gauss(0, 0.4))), 1),
+        readings = {"temperature": round(temp_out + self.drift_t + r.gauss(0, 0.1), 1),
+                    "humidity": round(min(100, max(0, hum_out + self.drift_h + r.gauss(0, 0.4))), 1),
                     "motion": motion, "light": {d: round(v) for d, v in light.items()}}
         return readings, labels
 
@@ -210,27 +215,32 @@ def run_live(args):
 
 
 def run_dataset(args):
+    """One row per reading, UTC timestamps. A lost reading simply has no row (see docs/DATA_DICTIONARY.md)."""
     room = Classroom(args.seed)
-    start = datetime.strptime(args.start, "%Y-%m-%d")
+    start = datetime.strptime(args.start, "%Y-%m-%d")      # interpreted as UTC
     steps = args.days * 24 * 3600 // STEP_S
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
-    cols = (["timestamp", "room_id", "temperature", "humidity"] + MOTION_IDS + LIGHT_IDS +
-            ["occupied", "people", "lighting_action", "comfort_alert", "humidity_alert", "anomaly"])
+    cols = ["timestamp", "device_id", "device_type", "room_id", "metric", "value", "unit",
+            "occupied", "people", "lighting_action", "comfort_alert", "humidity_alert", "anomaly"]
+    rows = 0
     with open(args.out, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(cols)
         for i in range(steps):
             t = start + timedelta(seconds=i * STEP_S)
             rd, lb = room.step(t)
-            row = {"timestamp": t.isoformat(), "room_id": ROOM, **lb}
-            for key, dev in (("temperature", "environment01"), ("humidity", "environment01")):
-                row[key] = "" if room.device_down(dev + key, t) else rd[key]   # empty cell = missing reading
-            for d in MOTION_IDS:
-                row[d] = "" if room.device_down(d, t) else int(rd["motion"][d])
-            for d in LIGHT_IDS:
-                row[d] = "" if room.device_down(d, t) else rd["light"][d]
-            w.writerow([row[c] for c in cols])
-    print(f"wrote {steps} rows ({args.days} days, 10 devices) to {args.out}")
+            ts = t.strftime("%Y-%m-%dT%H:%M:%SZ")
+            tail = [lb["occupied"], lb["people"], lb["lighting_action"], lb["comfort_alert"], lb["humidity_alert"], lb["anomaly"]]
+            items = [("environment01", "environment", "temperature", rd["temperature"], "degC"),
+                     ("environment01", "environment", "humidity", rd["humidity"], "percent_rh")]
+            items += [(d, "motion", "motion", int(rd["motion"][d]), "bool") for d in MOTION_IDS]
+            items += [(d, "light", "light_level", rd["light"][d], "lux") for d in LIGHT_IDS]
+            for dev, typ, metric, val, unit in items:
+                if room.device_down(dev + metric, t):
+                    continue
+                w.writerow([ts, dev, typ, ROOM, metric, val, unit] + tail)
+                rows += 1
+    print(f"wrote {rows} rows ({args.days} days, 10 devices, UTC) to {args.out}")
 
 
 if __name__ == "__main__":
@@ -240,8 +250,8 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=1883)
     ap.add_argument("--no-env", action="store_true", help="do not simulate temperature/humidity (real ESP32 does it)")
     ap.add_argument("--seed", type=int, default=None)
-    ap.add_argument("--days", type=int, default=7)
-    ap.add_argument("--start", default="2026-12-14", help="first day of the dataset (a Monday)")
+    ap.add_argument("--days", type=int, default=3)
+    ap.add_argument("--start", default="2026-12-14", help="first day of the dataset, UTC (a Monday)")
     ap.add_argument("--out", default="dataset/classroom_dataset.csv")
     a = ap.parse_args()
     run_dataset(a) if a.mode == "dataset" else run_live(a)
