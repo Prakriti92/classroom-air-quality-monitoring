@@ -177,83 +177,20 @@
     "info": "Decision engine: the 4 rules of the proposal + device-offline detection + manual override. Config constants are at the top of the function."
   },
   {
-    "id": "in_motion",
+    "id": "in_all2",
     "type": "mqtt in",
     "z": "tab_auto",
-    "name": "motion",
-    "topic": "classroom/motion/+",
+    "name": "All classroom sensors",
+    "topic": "classroom/#",
     "qos": "1",
-    "datatype": "json",
+    "datatype": "auto-detect",
     "broker": "06d5d1f2d363e676",
     "nl": false,
     "rap": true,
     "rh": 0,
     "inputs": 0,
-    "x": 110,
-    "y": 80,
-    "wires": [
-      [
-        "fn_engine"
-      ]
-    ]
-  },
-  {
-    "id": "in_light",
-    "type": "mqtt in",
-    "z": "tab_auto",
-    "name": "light",
-    "topic": "classroom/light/+",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "06d5d1f2d363e676",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 110,
-    "y": 130,
-    "wires": [
-      [
-        "fn_engine"
-      ]
-    ]
-  },
-  {
-    "id": "in_temp",
-    "type": "mqtt in",
-    "z": "tab_auto",
-    "name": "temperature",
-    "topic": "classroom/temperature",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "06d5d1f2d363e676",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 120,
-    "y": 180,
-    "wires": [
-      [
-        "fn_engine"
-      ]
-    ]
-  },
-  {
-    "id": "in_hum",
-    "type": "mqtt in",
-    "z": "tab_auto",
-    "name": "humidity",
-    "topic": "classroom/humidity",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "06d5d1f2d363e676",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 120,
-    "y": 230,
+    "x": 130,
+    "y": 150,
     "wires": [
       [
         "fn_engine"
@@ -289,7 +226,7 @@
     "type": "function",
     "z": "tab_auto",
     "name": "Decision engine",
-    "func": "// ===== CONFIG (edit here) =====\nconst INACTIVITY_MIN = Number(env.get(\"INACTIVITY_MIN\")) || 15;   // rule 2   (set 2-3 for a live demo)\nconst LIGHT_ON_BELOW = 300, LIGHT_OFF_ABOVE = 350;                // rule 1 with hysteresis (avoids LED flapping)\nconst TEMP_MAX = 28;                                              // rule 3\nconst HUM_MIN = 30, HUM_MAX = 70;                                 // rule 4\nconst COOLDOWN_MIN = 30;                                          // minimum time between two identical notifications\nconst OFFLINE_AFTER_MIN = 3;                                      // device considered offline after 6 missed messages\nconst STALE_MIN = 3;                                              // sensor values older than this are ignored\nconst CMD_TOPIC = \"classroom/esp32/led/cmd\";\n// ==============================\nconst now = Date.now();\nconst S = flow.get(\"S\") || { light: {}, seen: {}, ledState: null, lastAlert: {}, offline: {}, override: \"AUTO\", lastMotion: null, temp: null, hum: null };\nconst p = (msg.payload && typeof msg.payload === \"object\") ? msg.payload : {};\nconst out = { cmd: null, notes: [], events: [] };\n\n// ---- 1. update state from the incoming message\nif (msg.topic && msg.topic.startsWith(\"classroom/\")) {\n    const parts = msg.topic.split(\"/\"); const kind = parts[1]; const id = p.device_id || parts[2];\n    if (id) S.seen[id] = now;\n    if (kind === \"motion\" && p.motion === true) S.lastMotion = now;\n    else if (kind === \"light\") { const v = Number(p.light_level); if (Number.isFinite(v)) S.light[id] = { v: v, t: now }; }\n    else if (kind === \"temperature\") { const v = Number(p.temperature); if (Number.isFinite(v)) { S.temp = v; S.tempT = now; } }\n    else if (kind === \"humidity\") { const v = Number(p.humidity); if (Number.isFinite(v)) { S.hum = v; S.humT = now; } }\n}\n// ---- 2. derived values\nconst occupied = S.lastMotion !== null && (now - S.lastMotion) < INACTIVITY_MIN * 60000;\nconst fresh = Object.values(S.light).filter(o => now - o.t < STALE_MIN * 60000).map(o => o.v);\nconst avgLight = fresh.length ? fresh.reduce((a, b) => a + b, 0) / fresh.length : null;\n\nfunction notify(key, title, text, tags) {\n    if (S.lastAlert[key] && now - S.lastAlert[key] < COOLDOWN_MIN * 60000) return;\n    S.lastAlert[key] = now;\n    out.notes.push({ title, text, tags });\n    out.events.push({ type: \"alert\", event: key, text });\n}\n// ---- 3. LED rules (1 and 2)\nlet want = S.ledState;\nif (S.override === \"ON\" || S.override === \"OFF\") want = S.override;\nelse if (!occupied) want = \"OFF\";                                              // rule 2\nelse if (avgLight !== null) {                                                  // rule 1\n    if (avgLight < LIGHT_ON_BELOW) want = \"ON\";\n    else if (avgLight > LIGHT_OFF_ABOVE) want = \"OFF\";\n}\nif (want !== null && want !== S.ledState) {\n    S.ledState = want;\n    const reason = S.override !== \"AUTO\" ? \"manual override\" : !occupied ? \"no motion for \" + INACTIVITY_MIN + \" min\" : \"occupied, avg light \" + Math.round(avgLight);\n    out.cmd = { topic: CMD_TOPIC, payload: { state: want, reason: reason, ts: new Date().toISOString() }, retain: true, qos: 1 };\n    out.events.push({ type: \"led\", event: \"LED \" + want, text: reason });\n}\n// ---- 4. alerts (rules 3 and 4)\nif (S.temp !== null && now - S.tempT < STALE_MIN * 60000 && S.temp > TEMP_MAX && occupied)\n    notify(\"temp_high\", \"Classroom too warm\", \"Temperature \" + S.temp.toFixed(1) + \" C while the room is occupied\", \"thermometer\");\nif (S.hum !== null && now - S.humT < STALE_MIN * 60000) {\n    if (S.hum < HUM_MIN) notify(\"hum_low\", \"Air too dry\", \"Humidity \" + S.hum.toFixed(0) + \" % (below \" + HUM_MIN + \")\", \"droplet\");\n    if (S.hum > HUM_MAX) notify(\"hum_high\", \"Air too humid\", \"Humidity \" + S.hum.toFixed(0) + \" % (above \" + HUM_MAX + \")\", \"droplet\");\n}\n// ---- 5. device offline / back online\nfor (const [id, t] of Object.entries(S.seen)) {\n    const off = now - t > OFFLINE_AFTER_MIN * 60000;\n    if (off && !S.offline[id]) { S.offline[id] = true; notify(\"offline_\" + id, \"Device offline\", id + \" sent nothing for \" + OFFLINE_AFTER_MIN + \" min\", \"warning\"); }\n    if (!off && S.offline[id]) { S.offline[id] = false; out.events.push({ type: \"device\", event: id + \" back online\", text: id }); }\n}\n// ---- 6. publish a snapshot for the REST API / web page and finish\nS.snapshot = { occupied, avg_light: avgLight === null ? null : Math.round(avgLight), temperature: S.temp, humidity: S.hum, led: S.ledState,\n    override: S.override, minutes_since_motion: S.lastMotion ? Math.round((now - S.lastMotion) / 6000) / 10 : null,\n    offline_devices: Object.keys(S.offline).filter(k => S.offline[k]), devices_seen: Object.keys(S.seen).length, updated: new Date().toISOString() };\nflow.set(\"S\", S);\n\nconst ntfy = env.get(\"NTFY_TOPIC\");\nconst m1 = out.cmd ? out.cmd : null;\nconst m2 = (ntfy && out.notes.length) ? out.notes.map(n => ({ url: \"https://ntfy.sh/\" + (ntfy || \"unset\"), method: \"POST\", headers: { Title: n.title, Tags: n.tags, Priority: \"default\" }, payload: n.text})) : null;\nconst m3 = out.events.length ? out.events.map(e => ({ measurement: \"classroom_events\", payload: [{ text: e.text, count: 1 }, { type: e.type, event: e.event }] })) : null;\nconst dbg = out.notes.length ? out.notes.map(n => ({ payload: n.title + \": \" + n.text })) : null;\nreturn [m1, m2, m3, dbg];",
+    "func": "// ===== CONFIG (edit here) =====\nconst INACTIVITY_MIN = Number(env.get(\"INACTIVITY_MIN\")) || 15;   // rule 2   (set 2-3 for a live demo)\nconst LIGHT_ON_BELOW = 300, LIGHT_OFF_ABOVE = 350;                // rule 1 with hysteresis (avoids LED flapping)\nconst TEMP_MAX = 28;                                              // rule 3\nconst HUM_MIN = 30, HUM_MAX = 70;                                 // rule 4\nconst COOLDOWN_MIN = 30;                                          // minimum time between two identical notifications\nconst OFFLINE_AFTER_MIN = 3;                                      // device considered offline after 6 missed messages\nconst STALE_MIN = 3;                                              // sensor values older than this are ignored\nconst CMD_TOPIC = \"classroom/esp32/led/cmd\";\n// ==============================\nconst now = Date.now();\nconst S = flow.get(\"S\") || { light: {}, seen: {}, ledState: null, lastAlert: {}, offline: {}, override: \"AUTO\", lastMotion: null, temp: null, hum: null };\nconst p = (msg.payload && typeof msg.payload === \"object\") ? msg.payload : {};\nconst out = { cmd: null, notes: [], events: [] };\nconst SENSOR_KINDS = [\"motion\", \"light\", \"temperature\", \"humidity\"];\nif (msg.topic !== \"tick\" && !(msg.topic && msg.topic.startsWith(\"classroom/\") && SENSOR_KINDS.includes(msg.topic.split(\"/\")[1]) && msg.payload && typeof msg.payload === \"object\")) return null;   // ignores led/cmd, status, ...\n\n// ---- 1. update state from the incoming message\nif (msg.topic && msg.topic.startsWith(\"classroom/\")) {\n    const parts = msg.topic.split(\"/\"); const kind = parts[1]; const id = p.device_id || parts[2];\n    if (id) S.seen[id] = now;\n    if (kind === \"motion\" && p.motion === true) S.lastMotion = now;\n    else if (kind === \"light\") { const v = Number(p.light_level); if (Number.isFinite(v)) S.light[id] = { v: v, t: now }; }\n    else if (kind === \"temperature\") { const v = Number(p.temperature); if (Number.isFinite(v)) { S.temp = v; S.tempT = now; } }\n    else if (kind === \"humidity\") { const v = Number(p.humidity); if (Number.isFinite(v)) { S.hum = v; S.humT = now; } }\n}\n// ---- 2. derived values\nconst occupied = S.lastMotion !== null && (now - S.lastMotion) < INACTIVITY_MIN * 60000;\nconst fresh = Object.values(S.light).filter(o => now - o.t < STALE_MIN * 60000).map(o => o.v);\nconst avgLight = fresh.length ? fresh.reduce((a, b) => a + b, 0) / fresh.length : null;\n\nfunction notify(key, title, text, tags) {\n    if (S.lastAlert[key] && now - S.lastAlert[key] < COOLDOWN_MIN * 60000) return;\n    S.lastAlert[key] = now;\n    out.notes.push({ title, text, tags });\n    out.events.push({ type: \"alert\", event: key, text });\n}\n// ---- 3. LED rules (1 and 2)\nlet want = S.ledState;\nif (S.override === \"ON\" || S.override === \"OFF\") want = S.override;\nelse if (!occupied) want = \"OFF\";                                              // rule 2\nelse if (avgLight !== null) {                                                  // rule 1\n    if (avgLight < LIGHT_ON_BELOW) want = \"ON\";\n    else if (avgLight > LIGHT_OFF_ABOVE) want = \"OFF\";\n}\nif (want !== null && want !== S.ledState) {\n    S.ledState = want;\n    const reason = S.override !== \"AUTO\" ? \"manual override\" : !occupied ? \"no motion for \" + INACTIVITY_MIN + \" min\" : \"occupied, avg light \" + Math.round(avgLight);\n    out.cmd = { topic: CMD_TOPIC, payload: { state: want, reason: reason, ts: new Date().toISOString() }, retain: true, qos: 1 };\n    out.events.push({ type: \"led\", event: \"LED \" + want, text: reason });\n}\n// ---- 4. alerts (rules 3 and 4)\nif (S.temp !== null && now - S.tempT < STALE_MIN * 60000 && S.temp > TEMP_MAX && occupied)\n    notify(\"temp_high\", \"Classroom too warm\", \"Temperature \" + S.temp.toFixed(1) + \" C while the room is occupied\", \"thermometer\");\nif (S.hum !== null && now - S.humT < STALE_MIN * 60000) {\n    if (S.hum < HUM_MIN) notify(\"hum_low\", \"Air too dry\", \"Humidity \" + S.hum.toFixed(0) + \" % (below \" + HUM_MIN + \")\", \"droplet\");\n    if (S.hum > HUM_MAX) notify(\"hum_high\", \"Air too humid\", \"Humidity \" + S.hum.toFixed(0) + \" % (above \" + HUM_MAX + \")\", \"droplet\");\n}\n// ---- 5. device offline / back online\nfor (const [id, t] of Object.entries(S.seen)) {\n    const off = now - t > OFFLINE_AFTER_MIN * 60000;\n    if (off && !S.offline[id]) { S.offline[id] = true; notify(\"offline_\" + id, \"Device offline\", id + \" sent nothing for \" + OFFLINE_AFTER_MIN + \" min\", \"warning\"); }\n    if (!off && S.offline[id]) { S.offline[id] = false; out.events.push({ type: \"device\", event: id + \" back online\", text: id }); }\n}\n// ---- 6. publish a snapshot for the REST API / web page and finish\nS.snapshot = { occupied, avg_light: avgLight === null ? null : Math.round(avgLight), temperature: S.temp, humidity: S.hum, led: S.ledState,\n    override: S.override, minutes_since_motion: S.lastMotion ? Math.round((now - S.lastMotion) / 6000) / 10 : null,\n    offline_devices: Object.keys(S.offline).filter(k => S.offline[k]), devices_seen: Object.keys(S.seen).length, updated: new Date().toISOString() };\nflow.set(\"S\", S);\n\nconst ntfy = env.get(\"NTFY_TOPIC\");\nconst m1 = out.cmd ? out.cmd : null;\nconst m2 = (ntfy && out.notes.length) ? out.notes.map(n => ({ url: \"https://ntfy.sh/\" + (ntfy || \"unset\"), method: \"POST\", headers: { Title: n.title, Tags: n.tags, Priority: \"default\" }, payload: n.text})) : null;\nconst m3 = out.events.length ? out.events.map(e => ({ measurement: \"classroom_events\", payload: [{ text: e.text, count: 1 }, { type: e.type, event: e.event }] })) : null;\nconst dbg = out.notes.length ? out.notes.map(n => ({ payload: n.title + \": \" + n.text })) : null;\nreturn [m1, m2, m3, dbg];",
     "outputs": 4,
     "timeout": 0,
     "noerr": 0,
