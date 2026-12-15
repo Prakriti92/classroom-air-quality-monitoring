@@ -91,6 +91,8 @@ class Classroom:
         if force and force.get("hot"):
             t_target = 31.0
         k = STEP_S / (40 * 60) if force is None else STEP_S / (4 * 60)   # demo reacts faster
+        if force and force.get("hot"):
+            k = 0.6
         self.temp += (t_target - self.temp) * k + r.gauss(0, 0.03)
         self.hum += (h_target - self.hum) * k + r.gauss(0, 0.15)
 
@@ -151,9 +153,9 @@ class Classroom:
 # ---- demo script: 8-minute loop, one phase per line -----------------------------------
 DEMO = [  # (minutes, force-dict, what you should see)
     (2, dict(people=0, dark=True), "empty + dark  -> LED stays OFF"),
-    (3, dict(people=20, dark=True), "occupied + dark -> LED ON  (rule 1)"),
     (1, dict(people=20, dark=False), "occupied + bright -> LED OFF"),
-    (1, dict(people=20, dark=True, hot=True), "occupied + hot -> temperature notification (rule 3)"),
+    (3, dict(people=20, dark=True), "occupied + dark -> LED ON  (rule 1)"),
+    (2, dict(people=20, dark=True, hot=True), "occupied + hot -> temperature notification (rule 3)"),
     (1, dict(people=0, dark=True), "everyone left -> LED OFF after INACTIVITY_MIN (rule 2)"),
 ]
 
