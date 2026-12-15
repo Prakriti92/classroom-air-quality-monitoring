@@ -4,3 +4,4 @@ __pycache__/
 .env
 .vscode/
 fresh-test/
+esp32/esp32_classroom/secrets.h
