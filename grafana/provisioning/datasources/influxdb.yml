@@ -1,0 +1,16 @@
+# Loaded automatically by Grafana at start-up.
+# The token comes from the INFLUX_TOKEN environment variable (see docker-compose.yml and .env).
+apiVersion: 1
+datasources:
+  - name: influxdb
+    uid: eg6d89la1xxc0d
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    isDefault: true
+    jsonData:
+      version: Flux
+      organization: classroom
+      defaultBucket: air_quality
+    secureJsonData:
+      token: ${INFLUX_TOKEN}
