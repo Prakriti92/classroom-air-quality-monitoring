@@ -1,81 +1,53 @@
-# Smart Classroom - intelligent classroom monitoring and energy saving
+# Smart Classroom: Intelligent Classroom Monitoring and Energy Saving
 
-**Group:** Artemis MORADI KAKAVAND, Prakriti ADHIKARI - **Path A** (low-rate data, Node-RED)
+Master IoT 1 - IoT Data Streams 2026 - **Path A (low-rate data)**
+Group: Prakriti and Artemis Moradi Kakavand
 
-## Problem
-Lights stay on in empty classrooms, and warm or dry/humid air reduces comfort. The system monitors temperature, humidity, occupancy (motion) and ambient light in a classroom, switches a lighting indicator (LED) automatically, and sends a notification when conditions need attention.
+A small IoT system that watches one classroom (room 101): temperature, humidity, motion and ambient light.
+It switches the light on or off by itself, warns when the room is too warm, and warns when the air is too dry or too humid.
 
-## Architecture
+> **Server:** Docker Compose on a laptop (agreed with the professor instead of a Raspberry Pi, on <date>).
+
+---
+
+## 1. The problem
+
+Classroom lights are often left on in empty rooms, and nobody notices when the room gets too warm or the air becomes unhealthy.
+The system:
+
+1. turns the light **on** when the room is occupied and the ambient light is low,
+2. turns it **off** after a period without motion,
+3. sends a **notification** when the room is too warm while occupied,
+4. sends an **alert** when the humidity is outside a healthy range.
+
+## 2. Architecture
+
 ```mermaid
 flowchart LR
-  ESP[ESP32 + DHT22 + LED<br/>real] -- MQTT --> MQ
-  SIM[Python simulators<br/>4 motion + 5 light<br/>simulated] -- MQTT --> MQ
-  MQ[(Mosquitto<br/>MQTT broker)] --> NR[Node-RED<br/>validate, rules]
-  NR -->|write| DB[(InfluxDB 2.7)]
-  DB --> GF[Grafana<br/>dashboard + alert]
-  NR -->|MQTT command classroom/esp32/led/cmd| MQ
-  MQ -->|LED command| ESP
-  NR -->|HTTPS push| NTFY[ntfy.sh<br/>phone notification]
-  WEB[Web page / REST client] <-->|HTTP: GET /api/status, POST /api/led| NR
+    subgraph Devices
+        ESP[ESP32: DHT11 + LED<br/>real hardware]
+        SIM[Python simulator<br/>4 motion + 5 light sensors]
+    end
+    ESP -- MQTT --> MQ[(Mosquitto<br/>broker)]
+    SIM -- MQTT --> MQ
+    MQ --> NR[Node-RED<br/>rules + API]
+    NR -- LED command, MQTT --> MQ
+    NR --> DB[(InfluxDB)]
+    NR -- notification --> NTFY[ntfy.sh -> phone]
+    DB --> GF[Grafana<br/>dashboard + alerts]
+    GF -- alert webhook --> NTFY
+    NR -- HTTP --> WEB[REST API + web page]
 ```
-All four services run in Docker Compose. **What runs where:** the full stack runs on the Raspberry Pi (target). During development it runs on a laptop; simulators can run on either machine (`--broker <pi-ip>`). *Measurements table below to be filled with `docker stats` on the Pi.*
 
-## Data flow
-Device -> `classroom/#` (MQTT, QoS 1) -> Node-RED **Validate & route** (type and range checks, bad readings counted and dropped) -> InfluxDB. In parallel the **Decision engine** keeps the room state (last motion, light per sensor, temperature, humidity) and publishes commands and alerts.
+Everything except the ESP32 and the simulator runs in Docker Compose: **Mosquitto, Node-RED, InfluxDB, Grafana**.
 
-## MQTT topics and payloads
-| Topic | Direction | Payload | QoS / retain |
+## 3. Devices
+
+| Kind | Count | Real or simulated | What it does |
 |---|---|---|---|
-| `classroom/temperature` | device -> system | `{"device_id","room_id","timestamp","temperature"}` | 1 / no |
-| `classroom/humidity` | device -> system | `{"device_id","room_id","timestamp","humidity"}` | 1 / no |
-| `classroom/motion/{id}` | device -> system | `{"device_id","room_id","timestamp","motion":true}` | 1 / no |
-| `classroom/light/{id}` | device -> system | `{"device_id","room_id","timestamp","light_level":123}` | 1 / no |
-| `classroom/esp32/led/cmd` | Node-RED -> ESP32 | `{"state":"ON","reason":"...","ts":"..."}` | 1 / **retained** |
-| `classroom/esp32/led/state` | ESP32 -> system | `ON` / `OFF` (acknowledgement) | 0 / retained |
-| `classroom/esp32/status` | ESP32 -> system | `online` / `offline` (**Last Will**) | 1 / retained |
+| Temperature and humidity sensor (DHT11) | 1 | **Real**, on the ESP32 (simulated when no ESP32 is connected) | temperature and humidity every 30 s |
+| Motion sensor | 4 | Simulated | occupied / empty |
+| Ambient light sensor | 5 | Simulated | light level |
+| LED (actuator) | 1 | **Real**, on the ESP32 | turned on/off by Node-RED |
 
-## Protocols
-MQTT (devices, commands) and **HTTP/REST** (web page and API served by Node-RED): `GET /api/status`, `POST /api/led {"mode":"ON|OFF|AUTO"}`, page at `/classroom`. Notifications use HTTPS (ntfy.sh).
-
-## Decisions
-1. Occupied (motion in the last 15 min) **and** average light < 300 lux -> LED ON (turns OFF above 350 lux: hysteresis).
-2. No motion for 15 min -> LED OFF (state/time based rule).
-3. Temperature > 28 degC **while occupied** -> push notification.
-4. Humidity < 30 % or > 70 % -> push notification.
-Extras: device-offline detection (3 min), 30-minute cool-down per notification, stale sensor values (> 3 min) ignored, manual override from the web page.
-
-## InfluxDB schema
-Organization `classroom`, bucket `air_quality`.
-| Measurement | Fields | Tags |
-|---|---|---|
-| `classroom_sensors` | `temperature`, `humidity` (float) | `device_id`, `room_id` |
-| `classroom_motion` | `motion` (0/1) | `device_id`, `room_id` |
-| `classroom_light` | `light_level` (float) | `device_id`, `room_id` |
-| `classroom_events` | `text` (string), `count` | `type` (led / alert / device), `event` |
-Tags hold low-cardinality identifiers used to filter and group; fields hold the measured values. *Retention: set a bucket retention period (for example 30 days) in InfluxDB, Buckets, `air_quality`, Edit.*
-
-## Run
-```
-cp .env.example .env            # Windows: copy .env.example .env, then edit the values
-docker compose up -d --build
-python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt   # Windows: .venv\Scripts\Activate.ps1
-python simulator/classroom_simulator.py live            # all 10 devices simulated
-python simulator/classroom_simulator.py live --no-env   # real ESP32 supplies temperature + humidity
-python simulator/classroom_simulator.py demo            # 8-minute scripted scenario for the demo
-```
-Node-RED http://localhost:1880 - Grafana http://localhost:3000 - InfluxDB http://localhost:8086 - control page http://localhost:1880/classroom.
-First start: import `node-red/flows_smart_classroom.json` in Node-RED and set the InfluxDB token in the server node (same value as `INFLUX_TOKEN` in `.env`).
-ESP32: open `esp32/esp32_classroom/esp32_classroom.ino`, set WiFi and `MQTT_HOST`, flash.
-
-## Dataset
-`dataset/classroom_dataset.csv` (94,021 rows, 3 days, 10 devices, UTC) with labels. Full description: [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md).
-
-## Measurements (to complete)
-| What | How | Result |
-|---|---|---|
-| CPU / RAM of each container on the Pi | `docker stats --no-stream` | TODO |
-| Messages per second | 11 messages / 30 s from the simulators | about 0.4 msg/s (design value) |
-| End-to-end delay (publish -> stored in InfluxDB) | compare `timestamp` with the InfluxDB `_time` | TODO |
-
-## Risks
-Simulated devices only approximate a real classroom, so they use daily schedules, noise, drift, lost messages and faults. If the ESP32 link fails, the simulator replaces it (`live` without `--no-env`) so the full pipeline keeps running.
+That is 4 kinds and 11 devices.
