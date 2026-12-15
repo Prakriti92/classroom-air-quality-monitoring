@@ -101,3 +101,53 @@ The inactivity time can be changed with `INACTIVITY_MIN` in `.env` (use 2 for a 
 
 - **MQTT** (mandatory): all device communication.
 - **HTTP**: Node-RED serves a REST API (`/api/status`) and a web page (`/classroom`) on port 1880. <!-- TODO: confirm with the professor that this counts as the second protocol -->
+
+## 7. Storage: InfluxDB
+
+- Organization `classroom`, bucket `air_quality`, **retention 30 days** (set with `DOCKER_INFLUXDB_INIT_RETENTION`).
+- Measurements: `classroom_sensors` (fields `temperature`, `humidity`), `classroom_motion`, `classroom_light`, `classroom_events` (rule events). <!-- TODO: list tags/fields exactly as in the Node-RED influx nodes -->
+- Each MQTT message becomes one point with the `device_id` and `room_id` of the sender.
+
+## 8. Grafana
+
+Dashboard **Smart Classroom** (provisioned automatically): temperature, humidity, light and occupancy.
+Two **alert rules** in the folder "Smart Classroom", sent to the phone through the contact point `ntfy-classroom`:
+temperature above 28 C and humidity below 30 %.
+
+![Dashboard](docs/img/dashboard.png)
+
+## 9. How to run
+
+Requirements: Docker Desktop, Git, Python 3.10+.
+
+```bash
+git clone https://github.com/Prakriti92/classroom-air-quality-monitoring.git
+cd classroom-air-quality-monitoring
+cp .env.example .env          # Windows: copy .env.example .env  (then edit the values)
+docker compose up -d --build
+```
+
+| Service | URL | Login |
+|---|---|---|
+| Grafana | http://localhost:3000 | `admin` / `admin` |
+| Node-RED | http://localhost:1880 | none |
+| InfluxDB | http://localhost:8086 | `INFLUX_USER` / `INFLUX_PASSWORD` from `.env` |
+
+Edit `.env` before the first start: set your own InfluxDB password and token, and a private `NTFY_TOPIC` (install the ntfy app and subscribe to that topic to receive notifications).
+**Never commit `.env`.**
+
+### Simulator
+
+```bash
+python -m venv .venv
+.venv\Scripts\Activate.ps1       # Linux/macOS: source .venv/bin/activate
+pip install paho-mqtt
+python simulator/classroom_simulator.py live        # normal day
+python simulator/classroom_simulator.py demo        # 9-minute demo that triggers all four rules
+python simulator/classroom_simulator.py live --no-env   # when the real ESP32 supplies temperature and humidity
+```
+
+### ESP32
+
+Wiring, libraries and flashing: see [esp32/README.md](esp32/README.md).
+Copy `esp32/esp32_classroom/secrets.h.example` to `secrets.h` and enter your Wi-Fi and the laptop's IP address.
