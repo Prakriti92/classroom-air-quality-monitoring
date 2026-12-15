@@ -151,3 +151,33 @@ python simulator/classroom_simulator.py live --no-env   # when the real ESP32 su
 
 Wiring, libraries and flashing: see [esp32/README.md](esp32/README.md).
 Copy `esp32/esp32_classroom/secrets.h.example` to `secrets.h` and enter your Wi-Fi and the laptop's IP address.
+
+## 10. Measurements (Docker on a laptop)
+
+<!-- Fill from docs/MEASUREMENTS.md after running scripts/run_measurements.ps1 -->
+
+| Measure | Result |
+|---|---|
+| Machine | <CPU, RAM, OS> |
+| Messages per second on `classroom/#` | <msg/s> |
+| Sensor-to-broker delay | <ms> |
+| Broker-to-InfluxDB delay | <s> |
+| CPU (mosquitto / node-red / influxdb / grafana) | <%> |
+| Memory (mosquitto / node-red / influxdb / grafana) | <MiB> |
+
+<One or two sentences: the load is low for Path A.>
+
+## 11. Dataset for the ML course
+
+- File: `dataset/classroom_dataset.csv` (94,021 rows, long format), generated with `scripts/export_dataset.py` and the simulator.
+- Columns, units and labels: [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md).
+- Ideas for machine learning (occupancy classification, anomaly detection, temperature forecasting): [docs/ML_IDEAS.md](docs/ML_IDEAS.md).
+
+## 12. Repository layout
+
+## 13. Team
+
+| Member | Work |
+|---|---|
+| Prakriti | Docker stack, Node-RED rules, Grafana, simulator, dataset |
+| Artemis | ESP32 hardware (DHT11 + LED), measurements, presentation (hardware part) |
