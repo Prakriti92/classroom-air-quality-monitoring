@@ -173,7 +173,6 @@ During a 60-second capture, 23 messages passed through the broker (two bursts of
 - Ideas for machine learning (occupancy classification, anomaly detection, temperature forecasting): [docs/ML_IDEAS.md](docs/ML_IDEAS.md).
 
 ## 12. Repository layout
-
 ## 13. Team
 
 | Member | Work |
