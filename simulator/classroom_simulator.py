@@ -3,7 +3,7 @@
 
 Modes
   live      publish to MQTT every 30 s, following the real wall-clock schedule
-  demo      live, but a scripted 8-minute cycle that exercises every automation rule
+  demo      live, but a scripted 11-minute cycle that exercises every automation rule
   dataset   no MQTT: simulate N days instantly and write a labelled CSV
 
 Examples
@@ -78,7 +78,7 @@ class Classroom:
 
     # ---- one simulation step --------------------------------------------------
     def step(self, t, force=None):
-        """Advance to time t. `force` (demo mode) = dict(people=, dark=bool, hot=bool)."""
+        """Advance to time t. `force` (demo mode) = dict(people=, dark=bool, hot=bool, dry=bool)."""
         r = self.rng
         if self.day_key != t.date():
             self._new_day(t)
@@ -93,8 +93,11 @@ class Classroom:
         k = STEP_S / (40 * 60) if force is None else STEP_S / (4 * 60)   # demo reacts faster
         if force and force.get("hot"):
             k = 0.6
+        k_h = k
+        if force and force.get("dry"):
+            h_target, k_h = 22.0, 0.6
         self.temp += (t_target - self.temp) * k + r.gauss(0, 0.03)
-        self.hum += (h_target - self.hum) * k + r.gauss(0, 0.15)
+        self.hum += (h_target - self.hum) * k_h + r.gauss(0, 0.15)
 
         self.drift_t += 0.03 * STEP_S / 86400
         self.drift_h += 0.05 * STEP_S / 86400
@@ -116,7 +119,7 @@ class Classroom:
         # light sensors (ambient daylight only: the room lights are deliberately off)
         dl = self.daylight(t) * self.cloud
         if force and "dark" in force:
-            dl = 40.0 if force["dark"] else 650.0
+            dl = 40.0 if force["dark"] else 1000.0   # bright: average clearly above 350 lux
         light = {d: max(0.0, dl * WINDOW[d] + 25 + r.gauss(0, 12)) for d in LIGHT_IDS}
         if "light_stuck" in self.anomaly:
             light["light3"] = 0.0
@@ -150,12 +153,13 @@ class Classroom:
         return self.rng.random() < 0.01
 
 
-# ---- demo script: 8-minute loop, one phase per line -----------------------------------
+# ---- demo script: 11-minute loop, one phase per line -----------------------------------
 DEMO = [  # (minutes, force-dict, what you should see)
     (2, dict(people=0, dark=True), "empty + dark  -> LED stays OFF"),
     (1, dict(people=20, dark=False), "occupied + bright -> LED OFF"),
     (3, dict(people=20, dark=True), "occupied + dark -> LED ON  (rule 1)"),
     (2, dict(people=20, dark=True, hot=True), "occupied + hot -> temperature notification (rule 3)"),
+    (2, dict(people=20, dark=True, dry=True), "occupied + dry air -> humidity notification (rule 4)"),
     (1, dict(people=0, dark=True), "everyone left -> LED OFF after INACTIVITY_MIN (rule 2)"),
 ]
 
@@ -176,10 +180,11 @@ def messages(readings, ts, no_env):
     if not no_env:
         yield "classroom/temperature", dict(device_id="environment01", room_id=ROOM, timestamp=iso, temperature=readings["temperature"])
         yield "classroom/humidity", dict(device_id="environment01", room_id=ROOM, timestamp=iso, humidity=readings["humidity"])
-    for d, v in readings["motion"].items():
-        yield f"classroom/motion/{d}", dict(device_id=d, room_id=ROOM, timestamp=iso, motion=v)
+    # light before motion: when the room becomes occupied, the rules already know the current light level
     for d, v in readings["light"].items():
         yield f"classroom/light/{d}", dict(device_id=d, room_id=ROOM, timestamp=iso, light_level=v)
+    for d, v in readings["motion"].items():
+        yield f"classroom/motion/{d}", dict(device_id=d, room_id=ROOM, timestamp=iso, motion=v)
 
 
 def device_of(topic):
