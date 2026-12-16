@@ -154,19 +154,17 @@ Copy `esp32/esp32_classroom/secrets.h.example` to `secrets.h` and enter your Wi-
 
 ## 10. Measurements (Docker on a laptop)
 
-<!-- Fill from docs/MEASUREMENTS.md after running scripts/run_measurements.ps1 -->
+Measured on 2026-12-16 on a Windows laptop (12 logical CPUs) running Docker Desktop with 7.4 GiB of memory available, with the Python simulator running (11 messages every 30 s).
 
 | Measure | Result |
 |---|---|
-| Machine | <CPU, RAM, OS> |
-| Messages per second on `classroom/#` | <msg/s> |
-| Sensor-to-broker delay | <ms> |
-| Broker-to-InfluxDB delay | <s> |
-| CPU (mosquitto / node-red / influxdb / grafana) | <%> |
-| Memory (mosquitto / node-red / influxdb / grafana) | <MiB> |
+| Messages per second on `classroom/#` | 0.38 msg/s (23 messages in 60 s, `mosquitto_sub -W 60`) |
+| Sensor-to-broker delay | about 0.2 s (message timestamp 01:12:30.164, seen at 01:12:30.339; upper bound) |
+| Broker-to-InfluxDB delay | not measured separately |
+| CPU (mosquitto / node-red / influxdb / grafana) | 0.06 % / 0.00 % / 0.09 % / 2.25 % |
+| Memory (mosquitto / node-red / influxdb / grafana) | 5.3 MiB / 56.4 MiB / 81.3 MiB / 595.2 MiB |
 
-<One or two sentences: the load is low for Path A.>
-
+During a 60-second capture, 23 messages passed through the broker (two bursts of 11 sensor messages plus the retained LED command), which matches the simulator's 11 messages every 30 seconds. A reading arrived about 0.2 s after its timestamp, measured on the same machine. The four containers together used about 740 MiB of memory and under 3 % CPU, with Grafana the largest (595 MiB). This load is very small, so a Raspberry Pi with enough RAM should be able to run the same stack, although we measured it on a laptop and not on a Pi.
 ## 11. Dataset for the ML course
 
 - File: `dataset/classroom_dataset.csv` (94,021 rows, long format), generated with `scripts/export_dataset.py` and the simulator.
