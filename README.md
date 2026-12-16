@@ -3,6 +3,8 @@
 Master IoT 1 - IoT Data Streams 2026 - **Path A (low-rate data)**
 Group: Prakriti and Artemis Moradi Kakavand
 
+**Presentation:** [docs/presentation.pdf](docs/presentation.pdf)
+
 A small IoT system that watches one classroom (room 101): temperature, humidity, motion and ambient light.
 It switches the light on or off by itself, warns when the room is too warm, and warns when the air is too dry or too humid.
 
