@@ -6,7 +6,7 @@ Group: Prakriti and Artemis Moradi Kakavand
 A small IoT system that watches one classroom (room 101): temperature, humidity, motion and ambient light.
 It switches the light on or off by itself, warns when the room is too warm, and warns when the air is too dry or too humid.
 
-> **Server:** Docker Compose on a laptop (agreed with the professor instead of a Raspberry Pi, on <date>).
+> **Server:** Docker Compose on a laptop (agreed with the professor instead of a Raspberry Pi).
 
 ---
 
@@ -50,7 +50,7 @@ Everything except the ESP32 and the simulator runs in Docker Compose: **Mosquitt
 | Ambient light sensor | 5 | Simulated | light level |
 | LED (actuator) | 1 | **Real**, on the ESP32 | turned on/off by Node-RED |
 
-That is 4 kinds and 11 devices.
+That is 10 devices of 3 kinds: the ESP32 node (DHT11 sensor + LED) counts once, and there are 4 motion and 5 light sensors.
 
 ## 4. Data flow
 
@@ -100,7 +100,7 @@ The inactivity time can be changed with `INACTIVITY_MIN` in `.env` (use 2 for a 
 ## 6. Protocols
 
 - **MQTT** (mandatory): all device communication.
-- **HTTP**: Node-RED serves a REST API (`/api/status`) and a web page (`/classroom`) on port 1880. <!-- TODO: confirm with the professor that this counts as the second protocol -->
+- **HTTP**: Node-RED serves a REST API (`/api/status`) and a web page (`/classroom`) on port 1880.
 
 ## 7. Storage: InfluxDB
 
