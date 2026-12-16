@@ -1,4 +1,4 @@
-# Smart Classroom: Intelligent Classroom Monitoring and Energy Saving
+﻿# Smart Classroom: Intelligent Classroom Monitoring and Energy Saving
 
 Master IoT 1 - IoT Data Streams 2026 - **Path A (low-rate data)**
 Group: Prakriti and Artemis Moradi Kakavand
@@ -50,17 +50,14 @@ Everything except the ESP32 and the simulator runs in Docker Compose: **Mosquitt
 | Ambient light sensor | 5 | Simulated | light level |
 | LED (actuator) | 1 | **Real**, on the ESP32 | turned on/off by Node-RED |
 
-That is 10 devices of 3 kinds: the ESP32 node (DHT11 sensor + LED) counts once, and there are 4 motion and 5 light sensors.
-
+That is 3 kinds of devices and 10 devices in total: 1 real ESP32 node (DHT11 temperature and humidity sensor plus an LED actuator), 4 simulated motion sensors and 5 simulated light sensors.
 ## 4. Data flow
-
 1. Devices publish JSON messages to MQTT topics.
 2. Node-RED subscribes to `classroom/#`, writes every message to InfluxDB and evaluates the four rules.
 3. When a rule fires, Node-RED publishes a command back to the ESP32 (retained MQTT message) or sends a phone notification through ntfy.
 4. Grafana reads InfluxDB for the dashboard and for two alert rules.
-
+**How the ESP32 reaches MQTT.** The firmware that connects directly to the broker over Wi-Fi is `esp32/esp32_classroom/esp32_classroom.ino` (MQTT with Last Will and retained LED state). During testing, the phone hotspot refused the board's Wi-Fi connection, so the version we ran is a USB serial bridge. The sketch `esp32/esp32_usb_bridge/esp32_usb_bridge.ino` reads the DHT11 every 10 s and sends `{"t":..,"h":..}` over USB serial. It also switches the LED on the commands `ON` and `OFF`. The script `esp32/usb_gateway.py` runs on the laptop, reads that serial line and publishes `classroom/temperature` and `classroom/humidity` to Mosquitto in the same JSON format as the other devices. It also publishes `classroom/esp32/status` (`online`, with Last Will `offline`) and forwards `classroom/esp32/led/cmd` to the board. The sensor and the LED are real. Only the link between the board and the broker is a cable. Run it with `python esp32/usb_gateway.py COM5`.
 ### MQTT topics
-
 | Topic | Direction | Description |
 |---|---|---|
 | `classroom/temperature` | device -> broker | temperature reading |
@@ -182,7 +179,7 @@ mosquitto/             broker configuration
 node-red/              Dockerfile, flows (seeded on first start), start script
 grafana/               provisioning (data source, dashboard, alerts) and dashboard JSON
 simulator/             Python simulator (live, demo, dataset modes)
-esp32/                 ESP32 sketch and wiring guide
+esp32/                 ESP32 sketches (Wi-Fi version and USB bridge), usb_gateway.py, wiring guide
 scripts/               dataset export script
 dataset/ docs/         CSV, data dictionary, measurements, ML ideas, images
 ```
