@@ -1,4 +1,4 @@
-﻿# Smart Classroom: Intelligent Classroom Monitoring and Energy Saving
+# Smart Classroom: Intelligent Classroom Monitoring and Energy Saving
 
 Master IoT 1 - IoT Data Streams 2026 - **Path A (low-rate data)**
 Group: Prakriti and Artemis Moradi Kakavand
@@ -45,7 +45,7 @@ Everything except the ESP32 and the simulator runs in Docker Compose: **Mosquitt
 
 | Kind | Count | Real or simulated | What it does |
 |---|---|---|---|
-| Temperature and humidity sensor (DHT11) | 1 | **Real**, on the ESP32 (simulated when no ESP32 is connected) | temperature and humidity every 30 s |
+| Temperature and humidity sensor (DHT11) | 1 | **Real**, on the ESP32 (simulated when no ESP32 is connected) | temperature and humidity every 10 s over the USB bridge (30 s with the Wi-Fi firmware or the simulator) |
 | Motion sensor | 4 | Simulated | occupied / empty |
 | Ambient light sensor | 5 | Simulated | light level |
 | LED (actuator) | 1 | **Real**, on the ESP32 | turned on/off by Node-RED |
@@ -139,16 +139,19 @@ Edit `.env` before the first start: set your own InfluxDB password and token, an
 ```bash
 python -m venv .venv
 .venv\Scripts\Activate.ps1       # Linux/macOS: source .venv/bin/activate
-pip install paho-mqtt
+pip install -r requirements.txt
 python simulator/classroom_simulator.py live        # normal day
-python simulator/classroom_simulator.py demo        # 9-minute demo that triggers all four rules
+python simulator/classroom_simulator.py demo        # 11-minute demo that triggers all four rules
 python simulator/classroom_simulator.py live --no-env   # when the real ESP32 supplies temperature and humidity
 ```
+
+For the demo, set `INACTIVITY_MIN=2` in `.env` and run `docker compose up -d`, otherwise rule 2 (LED off) needs 15 minutes. The same notification is sent at most once every 30 minutes. To repeat the demo sooner, run `docker compose restart node-red` first.
 
 ### ESP32
 
 Wiring, libraries and flashing: see [esp32/README.md](esp32/README.md).
-Copy `esp32/esp32_classroom/secrets.h.example` to `secrets.h` and enter your Wi-Fi and the laptop's IP address.
+USB bridge (the version we ran): flash `esp32/esp32_usb_bridge/esp32_usb_bridge.ino`, close the Serial Monitor, then run `python esp32/usb_gateway.py COM5` with your own port.
+Wi-Fi version: copy `esp32/esp32_classroom/secrets.h.example` to `secrets.h` and enter your Wi-Fi and the laptop's IP address.
 
 ## 10. Measurements (Docker on a laptop)
 
@@ -166,7 +169,8 @@ During a 60-second capture, 23 messages passed through the broker (two bursts of
 
 ## 11. Dataset for the ML course
 
-- File: `dataset/classroom_dataset.csv` (94,021 rows, long format), generated with `scripts/export_dataset.py` and the simulator.
+- File: `dataset/classroom_dataset.csv` (94,021 rows, long format), generated with `simulator/classroom_simulator.py dataset`.
+- **The data is 100 % simulated**: 3 full simulated days (2026-12-14 to 2026-12-16, UTC), not recordings from the real ESP32. The simulator is seeded, so the file can be reproduced. Real readings stored in InfluxDB can be exported separately with `scripts/export_dataset.py`.
 - Columns, units and labels: [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md).
 - Ideas for machine learning (occupancy classification, anomaly detection, temperature forecasting): [docs/ML_IDEAS.md](docs/ML_IDEAS.md).
 
@@ -181,7 +185,7 @@ grafana/               provisioning (data source, dashboard, alerts) and dashboa
 simulator/             Python simulator (live, demo, dataset modes)
 esp32/                 ESP32 sketches (Wi-Fi version and USB bridge), usb_gateway.py, wiring guide
 scripts/               dataset export script
-dataset/ docs/         CSV, data dictionary, measurements, ML ideas, images
+dataset/ docs/         CSV, data dictionary, ML ideas, dashboard export, images
 ```
 
 ## 13. Team
