@@ -12,7 +12,7 @@ Current file: 3 days (2026-12-14 Monday to 2026-12-16 Wednesday), 94,021 rows, 1
 |---|---|---|---|
 | `timestamp` | ISO 8601, UTC | e.g. `2026-12-14T08:00:30Z` | Time of the reading. |
 | `device_id` | string | `environment01`, `motion1`..`motion4`, `light1`..`light5` | Device that produced the reading (10 devices). |
-| `device_type` | string | `environment`, `motion`, `light` | 3 device kinds. `environment` models the ESP32 + DHT22. |
+| `device_type` | string | `environment`, `motion`, `light` | 3 device kinds. `environment` models the ESP32 + DHT11. |
 | `room_id` | string | `room101` | Classroom. |
 | `metric` | string | `temperature`, `humidity`, `motion`, `light_level` | What `value` means. |
 | `value` | number | see below | The reading. |
