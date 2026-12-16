@@ -166,6 +166,7 @@ Measured on 2026-12-16 on a Windows laptop (12 logical CPUs) running Docker Desk
 | Memory (mosquitto / node-red / influxdb / grafana) | 5.3 MiB / 56.4 MiB / 81.3 MiB / 595.2 MiB |
 
 During a 60-second capture, 23 messages passed through the broker (two bursts of 11 sensor messages plus the retained LED command), which matches the simulator's 11 messages every 30 seconds. A reading arrived about 0.2 s after its timestamp, measured on the same machine. The four containers together used about 740 MiB of memory and under 3 % CPU, with Grafana the largest (595 MiB). This load is very small, so a Raspberry Pi with enough RAM should be able to run the same stack, although we measured it on a laptop and not on a Pi.
+
 ## 11. Dataset for the ML course
 
 - File: `dataset/classroom_dataset.csv` (94,021 rows, long format), generated with `scripts/export_dataset.py` and the simulator.
@@ -173,6 +174,19 @@ During a 60-second capture, 23 messages passed through the broker (two bursts of
 - Ideas for machine learning (occupancy classification, anomaly detection, temperature forecasting): [docs/ML_IDEAS.md](docs/ML_IDEAS.md).
 
 ## 12. Repository layout
+
+```
+docker-compose.yml     the whole stack
+.env.example           settings template (no secrets)
+mosquitto/             broker configuration
+node-red/              Dockerfile, flows (seeded on first start), start script
+grafana/               provisioning (data source, dashboard, alerts) and dashboard JSON
+simulator/             Python simulator (live, demo, dataset modes)
+esp32/                 ESP32 sketch and wiring guide
+scripts/               dataset export script
+dataset/ docs/         CSV, data dictionary, measurements, ML ideas, images
+```
+
 ## 13. Team
 
 | Member | Work |
