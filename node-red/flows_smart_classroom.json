@@ -208,7 +208,7 @@
         "vt": "str"
       }
     ],
-    "repeat": "30",
+    "repeat": "5",
     "crontab": "",
     "once": true,
     "onceDelay": "5",
@@ -400,7 +400,7 @@
     "type": "function",
     "z": "tab_rest",
     "name": "Set override",
-    "func": "const mode = String((msg.payload || {}).mode || \"\").toUpperCase();\nif (![\"ON\", \"OFF\", \"AUTO\"].includes(mode)) { msg.statusCode = 400; msg.payload = { error: \"mode must be ON, OFF or AUTO\" }; return [null, msg]; }\nconst S = global.get(\"S\") || { light: {}, seen: {}, ledState: null, lastAlert: {}, offline: {}, lastMotion: null, temp: null, hum: null };\nS.override = mode;\nlet cmd = null;\nif (mode !== \"AUTO\") {                       // act immediately; AUTO is applied by the engine within 30 s\n    S.ledState = mode;\n    cmd = { topic: \"classroom/esp32/led/cmd\", payload: { state: mode, reason: \"manual override (web)\", ts: new Date().toISOString() }, retain: true, qos: 1 };\n}\nglobal.set(\"S\", S);\nmsg.statusCode = 200; msg.payload = { ok: true, mode: mode };\nreturn [cmd, msg];",
+    "func": "const mode = String((msg.payload || {}).mode || \"\").toUpperCase();\nif (![\"ON\", \"OFF\", \"AUTO\"].includes(mode)) { msg.statusCode = 400; msg.payload = { error: \"mode must be ON, OFF or AUTO\" }; return [null, msg]; }\nconst S = global.get(\"S\") || { light: {}, seen: {}, ledState: null, lastAlert: {}, offline: {}, lastMotion: null, temp: null, hum: null };\nS.override = mode;\nlet cmd = null;\nif (mode !== \"AUTO\") {                       // act immediately; AUTO is applied by the engine within 30 s\n    S.ledState = mode;\n    cmd = { topic: \"classroom/esp32/led/cmd\", payload: { state: mode, reason: \"manual override (web)\", ts: new Date().toISOString() }, retain: true, qos: 1 };\n}\nif (S.snapshot) { S.snapshot.override = mode; if (mode !== \"AUTO\") S.snapshot.led = mode; }\nglobal.set(\"S\", S);\nmsg.statusCode = 200; msg.payload = { ok: true, mode: mode };\nreturn [cmd, msg];",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
