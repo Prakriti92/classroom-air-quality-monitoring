@@ -105,7 +105,8 @@ The inactivity time can be changed with `INACTIVITY_MIN` in `.env` (use 2 for a 
 ## 7. Storage: InfluxDB
 
 - Organization `classroom`, bucket `air_quality`, **retention 30 days** (set with `DOCKER_INFLUXDB_INIT_RETENTION`).
-- Measurements: `classroom_sensors` (fields `temperature`, `humidity`), `classroom_motion`, `classroom_light`, `classroom_events` (rule events). <!-- TODO: list tags/fields exactly as in the Node-RED influx nodes -->
+- Measurements and fields: `classroom_sensors` (`temperature`, `humidity`), `classroom_motion` (`motion`), `classroom_light` (`light_level`), `classroom_events` (`text`, `count`; rule events such as alerts and LED changes).
+- **Tags** (used to filter and group): `device_id` and `room_id` on every sensor point, `type` and `event` on events. **Fields** hold the measured values. Tags have a small set of fixed values, so the number of series stays low.
 - Each MQTT message becomes one point with the `device_id` and `room_id` of the sender.
 
 ## 8. Grafana
