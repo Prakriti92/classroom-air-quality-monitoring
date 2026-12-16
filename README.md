@@ -114,7 +114,7 @@ Dashboard **Smart Classroom** (provisioned automatically): temperature, humidity
 Two **alert rules** in the folder "Smart Classroom", sent to the phone through the contact point `ntfy-classroom`:
 temperature above 28 C and humidity below 30 %.
 
-![Dashboard](docs/img/dashboard.png)
+![Dashboard](docs/img/dashboard.jpeg)
 
 ## 9. How to run
 
