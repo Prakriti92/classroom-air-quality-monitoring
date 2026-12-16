@@ -33,13 +33,36 @@ Install these libraries using Arduino IDE Library Manager:
 ```text
 esp32/
 ├── README.md
-└── esp32_classroom/
-    ├── esp32_classroom.ino
-    ├── secrets.h
-    └── secrets.h.example
+├── usb_gateway.py
+├── esp32_usb_bridge/
+│   └── esp32_usb_bridge.ino
+├── esp32_classroom/
+│   ├── esp32_classroom.ino
+│   ├── secrets.h            (local only, never committed)
+│   └── secrets.h.example
+└── drafts/                  (early test sketches)
 ```
 
 **Important:** Do not commit `secrets.h`. It contains private Wi-Fi credentials and must remain ignored by Git. Commit only `secrets.h.example`.
+
+## Version we ran: USB serial bridge
+
+The phone hotspot refused the board's Wi-Fi connection during testing, so the board is connected to the laptop by USB. It needs no Wi-Fi settings and only the DHT and Adafruit Unified Sensor libraries.
+
+1. Upload `esp32_usb_bridge/esp32_usb_bridge.ino` (board **ESP32 Dev Module**).
+2. Close the Serial Monitor. Only one program can use the COM port.
+3. Start the Docker stack, then from the project folder run:
+
+```bash
+pip install -r requirements.txt
+python esp32/usb_gateway.py COM5
+```
+
+Replace `COM5` with your own port. The script prints a reading every 10 seconds and publishes it to MQTT. It also forwards `ON` / `OFF` commands to the LED.
+
+Run the simulator with `--no-env`, so that it does not publish temperature and humidity as well.
+
+The sections below are for the Wi-Fi version.
 
 ## Configuration
 
