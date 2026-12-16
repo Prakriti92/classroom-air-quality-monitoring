@@ -1,9 +1,9 @@
-// DHT11 module (pins -, +, S) on an ESP32 DevKit:  - -> GND,  + -> 3V3,  S -> D21 (GPIO21)
+﻿// DHT11 module (pins -, +, S) on an ESP32 DevKit:  - -> GND,  + -> 3V3,  S -> D21 (GPIO21)
 #include <DHT.h>
 #include <WiFi.h>
 
-const char* ssid = "ESP32Lab24";
-const char* password = "arti1382";
+const char* ssid = "YOUR_WIFI_NAME";
+const char* password = "YOUR_WIFI_PASSWORD";
 #define DHTPIN 21
 #define DHTTYPE DHT11
 #define LED_PIN 2

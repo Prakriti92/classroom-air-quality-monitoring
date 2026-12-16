@@ -1,13 +1,13 @@
-#include <WiFi.h>
+﻿#include <WiFi.h>
 #include <PubSubClient.h>
 #include <DHT.h>
 
 // WiFi
-const char* ssid = "ESP32Lab24";
-const char* password = "arti1382";
+const char* ssid = "YOUR_WIFI_NAME";
+const char* password = "YOUR_WIFI_PASSWORD";
 
 // MQTT
-const char* mqtt_server = "10.246.155.243";
+const char* mqtt_server = "YOUR_BROKER_IP";
 const int mqtt_port = 1883;
 const char* topic = "classroom/sensors";
 
